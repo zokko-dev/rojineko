@@ -1,0 +1,41 @@
+{
+  "name": "roji-neko",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Roam a Japanese back alley on a sunny morning, through the eyes of a cat. A photoreal WebGPU browser game.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zokko-dev/rojineko.git"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "check": "tsc --noEmit",
+    "test": "vitest run",
+    "format": "prettier --write . && uvx ruff format pipeline",
+    "assets": "python3 pipeline/fetch_assets.py",
+    "world": "zsh pipeline/build.sh town"
+  },
+  "dependencies": {
+    "three": "^0.188.0",
+    "three-mesh-bvh": "^0.10.1"
+  },
+  "devDependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.188.0",
+    "meshoptimizer": "~1.1.1",
+    "playwright": "^1.66.1",
+    "prettier": "^3.10.3",
+    "sharp": "^0.35.6",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

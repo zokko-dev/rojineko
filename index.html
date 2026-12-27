@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Roji Neko – Explore a Japanese Town as a Cat</title>
+    <meta
+      name="description"
+      content="See Japan’s back alleys through a cat’s eyes in this free browser game. Chase sparrows, leap across rooftops or nap in the sun. 「路地ねこ」は、朝の日本の路地を猫の目で自由に走り回るゲームです。"
+    />
+    <link rel="canonical" href="https://rojineko.zokko.dev/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://rojineko.zokko.dev/" />
+    <meta property="og:site_name" content="Roji Neko" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:title" content="Roji Neko – Explore a Japanese Town as a Cat" />
+    <meta
+      property="og:description"
+      content="Wake up in a quiet Japanese alley. Race the other cats across rooftops or curl up in a patch of sun. Play free in your browser."
+    />
+    <meta property="og:image" content="https://rojineko.zokko.dev/share.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="An orange tabby walks down a sunlit alley beside the title Roji Neko (路地ねこ). A red torii gate stands in the distance."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Roji Neko – Explore a Japanese Town as a Cat" />
+    <meta
+      name="twitter:description"
+      content="Wake up in a quiet Japanese alley. Race the other cats across rooftops or curl up in a patch of sun. Play free in your browser."
+    />
+    <meta name="twitter:image" content="https://rojineko.zokko.dev/share.jpg" />
+    <meta
+      name="twitter:image:alt"
+      content="An orange tabby walks down a sunlit alley beside the title Roji Neko (路地ねこ). A red torii gate stands in the distance."
+    />
+    <link rel="icon" href="/favicon.ico" type="image/x-icon" sizes="16x16 32x32 48x48" />
+    <link rel="icon" href="/src/images/icon-48.png" type="image/png" sizes="48x48" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any" />
+    <link rel="apple-touch-icon" href="/src/images/icon-180.png" sizes="180x180" />
+    <link rel="preload" as="image" href="/src/images/sleep.webp" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <canvas id="view"></canvas>
+    <div id="loading">
+      <div class="scene" aria-hidden="true">
+        <img class="sleep" src="/src/images/sleep.webp" alt="" />
+        <div class="breath"></div>
+        <div id="prints"></div>
+        <img class="awake" src="/src/images/awake.webp" alt="" />
+      </div>
+      <div class="words">
+        <strong data-t="title">Roji Neko</strong>
+        <p id="saying" role="status">Still asleep</p>
+      </div>
+      <button id="fetch"><span data-t="load">Start loading</span><small></small></button>
+    </div>
+    <main id="menu">
+      <label id="lang-box"
+        ><svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M3 12h18M12 3c5 5.4 5 12.6 0 18M12 3c-5 5.4-5 12.6 0 18" /></svg
+        ><select id="lang" aria-label="Language" data-t-label="lang"></select
+      ></label>
+      <h1 data-t="title">Roji Neko</h1>
+      <p class="lead" data-t="lead">
+        See a Japanese alley through a cat’s eyes on a sunny morning. If you can see a wall or rooftop, you can probably get there.
+      </p>
+      <fieldset id="cats">
+        <legend data-t="cats">Today’s cat</legend>
+        <div id="faces"></div>
+        <p id="about" role="status"></p>
+      </fieldset>
+      <button id="start" disabled>Wake up</button>
+      <a id="tip" href="https://ko-fi.com/zokko" target="_blank" rel="noopener"
+        ><svg viewBox="0 0 30 16" aria-hidden="true">
+          <path
+            d="M2 8c4.500-6.500 13.500-7 19 0-5.500 7-14.500 6.500-19 0ZM21 8l7-5.200c-1.400 3.500-1.400 6.900 0 10.400ZM10.800 4.600c1.700 2.200 1.700 4.600 0 6.800"
+          />
+          <circle cx="6.900" cy="7.200" r="0.900" /></svg
+        ><span data-t="tip">Enjoying it? Leave a tip</span
+        ><small
+          >Ko-fi<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2h6v6M10 2 2 10" /></svg></small
+      ></a>
+      <dl>
+        <dt id="move-keys">W A S D</dt>
+        <dd data-t="do.walk">Walk</dd>
+        <dt data-t="key.mouse">Mouse</dt>
+        <dd data-t="do.look">Look around</dd>
+        <dt>Shift</dt>
+        <dd data-t="do.run">Run flat out</dd>
+        <dt data-t="key.jump">Click</dt>
+        <dd data-t="do.jump">Leap to where you’re looking</dd>
+        <dt data-t="key.paw">Space</dt>
+        <dd data-t="do.swipe">Swat or pick up (hold to nudge, dig, scratch or ring a wind chime)</dd>
+        <dt>C</dt>
+        <dd data-t="do.crouch">Crouch (stay still in the sun and you’ll doze off)</dd>
+        <dt>E</dt>
+        <dd data-t="do.meow">Meow</dd>
+        <dt>V</dt>
+        <dd data-t="do.collar">Switch to the collar camera</dd>
+        <dt>1</dt>
+        <dd data-t="do.shake">Screen shake on / off</dd>
+        <dt>2</dt>
+        <dd data-t="do.dot">Center dot on / off</dd>
+        <dt>Tab</dt>
+        <dd data-t="do.map">Map on / off</dd>
+        <dt>Esc</dt>
+        <dd data-t="do.back">Return to this screen</dd>
+      </dl>
+      <fieldset>
+        <label><span data-t="set.speed">Look speed</span><input id="sensitivity" type="range" min="0.3" max="2.5" step="0.05" /></label>
+        <label><span data-t="set.volume">Volume</span><input id="volume" type="range" min="0" max="1" step="0.05" /></label>
+        <label
+          ><input id="shake" type="checkbox" /><span data-t="set.shake"
+            >Shake the screen when walking and landing (leave off if you get motion sick)</span
+          ></label
+        >
+        <label
+          ><input id="dot" type="checkbox" /><span data-t="set.dot"
+            >Show a dot in the center (gives your eyes a resting point and eases motion sickness)</span
+          ></label
+        >
+        <label><input id="map-on" type="checkbox" /><span data-t="set.map">Show a small map in the top right</span></label>
+        <label><input id="collar" type="checkbox" /><span data-t="set.collar">See from a camera on the collar</span></label>
+        <label><input id="hint" type="checkbox" /><span data-t="set.hint">Mark the spots you can leap to</span></label>
+      </fieldset>
+    </main>
+    <div id="dot-mark" aria-hidden="true"></div>
+    <div id="map" aria-hidden="true">
+      <div id="map-sheet">
+        <img src="/src/images/map.webp" alt="" />
+        <svg class="sign" data-x="1" data-z="-30" viewBox="0 0 24 24"><path d="M2 5c6 1.6 14 1.6 20 0M4.5 10h15M7.5 6v15M16.5 6v15" /></svg>
+        <svg class="sign" data-x="26.6" data-z="-31" viewBox="0 0 24 24">
+          <path
+            d="M7 12.5c-4 1.5-5 4.5-2 6.5s11 2 14 0 2-5-2-6.5M8 13c-1.800-2.400 1.800-4 0-7M12 13c-1.800-2.800 1.800-5 0-9M16 13c-1.800-2.400 1.800-4 0-7"
+          />
+        </svg>
+      </div>
+      <svg id="map-cat" viewBox="-12 -12 24 24">
+        <path class="view" d="M0-4-19-36A41 41 0 0 1 19-36Z" />
+        <path d="M-7.5-9.5-3.6-6.800a8 8 0 0 1 7.200 0L7.5-9.5 7.400-3A8 8 0 1 1-7.400-3Z" />
+      </svg>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

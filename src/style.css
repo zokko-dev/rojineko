@@ -1,0 +1,568 @@
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: #14130f;
+  overflow: hidden;
+}
+/* 言語ごとの書体。--wide は字間の効き。漢字とかなのほかは、字間を空けると読みにくいので 0 にする */
+html {
+  --wide: 1;
+  --serif: 'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif JP', serif;
+}
+html:not(:lang(ja), :lang(zh)) {
+  --wide: 0;
+  --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, 'Noto Serif', serif;
+}
+html:lang(zh-Hans) {
+  --serif: 'Songti SC', 'Noto Serif SC', STSong, SimSun, serif;
+}
+html:lang(zh-Hant) {
+  --serif: 'Songti TC', 'Noto Serif TC', PMingLiU, serif;
+}
+html:lang(ko) {
+  --serif: AppleMyungjo, 'Nanum Myeongjo', 'Noto Serif KR', Batang, serif;
+}
+html:lang(th) {
+  --serif: 'Noto Serif Thai', Thonburi, 'Leelawadee UI', serif;
+}
+html:lang(vi) {
+  --serif: 'Noto Serif', 'Times New Roman', serif;
+}
+body {
+  font-family: var(--serif);
+  color: #f3eee2;
+}
+canvas {
+  display: block;
+  width: 100vw;
+  height: 100vh;
+}
+#menu {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: min(25rem, 100vw);
+  box-sizing: border-box;
+  padding: clamp(1.2rem, 5vh, 4rem) 2.4rem 1.2rem;
+  background: rgb(18 17 13 / 0.8);
+  overflow-y: auto;
+  transition:
+    opacity 0.35s,
+    visibility 0.35s;
+}
+.playing #menu {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.playing canvas {
+  cursor: none;
+}
+h1 {
+  margin: 0 0 0.9rem;
+  font-size: 2.6rem;
+  font-weight: 500;
+  letter-spacing: calc(0.14em * var(--wide));
+}
+.lead {
+  margin: 0 0 1.4rem;
+  line-height: 1.95;
+  font-size: 0.95rem;
+}
+/* 言語を選ぶ欄。読めない言語で開いた人も見つけられるよう、いちばん上に置く */
+#lang-box {
+  width: max-content;
+  margin: 0 0 1.1rem auto;
+  gap: 0.45rem;
+  font-size: 0.84rem;
+  color: #d8cfb9;
+}
+#lang-box svg {
+  width: 1.05rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+}
+#lang {
+  font: inherit;
+  color: inherit;
+  color-scheme: dark;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid rgb(243 238 226 / 0.3);
+  padding: 0.15rem 0.1rem;
+  cursor: pointer;
+}
+#lang:focus-visible {
+  outline: 2px solid #ece4d0;
+  outline-offset: 3px;
+}
+button {
+  font: inherit;
+  font-size: 1.1rem;
+  letter-spacing: calc(0.12em * var(--wide));
+  color: #1a1812;
+  background: #ece4d0;
+  border: 0;
+  padding: 0.75rem 2.2rem;
+  cursor: pointer;
+}
+button:hover:not(:disabled) {
+  background: #fff;
+}
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid #ece4d0;
+  outline-offset: 3px;
+}
+button:disabled {
+  color: #cfc8b6;
+  background: none;
+  padding-left: 0;
+  cursor: default;
+}
+/* 始めるボタンは画面の真ん中。窓が狭いときは、左の欄に重ならない所まで右へ寄せ、それも無理な幅では欄の中に戻す */
+@media (min-width: 46rem) {
+  #start {
+    position: fixed;
+    left: max(50vw, 35rem);
+    top: 50vh;
+    transform: translate(-50%, -50%);
+    padding: 1.15rem 3.6rem;
+    font-size: 1.55rem;
+    white-space: nowrap;
+    box-shadow: 0 0.3rem 2.2rem rgb(18 17 13 / 0.38);
+  }
+}
+/* チップの案内。始めるボタンの下に、一段控えめなボタンとして添える。右の端は行き先 */
+#tip {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  box-sizing: border-box;
+  width: fit-content;
+  margin-top: 1rem;
+  padding: 0.62rem 1rem 0.66rem;
+  font-size: 0.92rem;
+  line-height: 1.5;
+  text-wrap: balance;
+  text-decoration: none;
+  color: #f3eee2;
+  background: rgb(18 17 13 / 0.8);
+  border: 1px solid rgb(243 238 226 / 0.38);
+  transition:
+    color 0.15s,
+    background-color 0.15s;
+}
+#tip svg {
+  flex: none;
+  width: 1.75rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3;
+  stroke-linejoin: round;
+}
+#tip circle {
+  fill: currentColor;
+  stroke: none;
+}
+#tip small {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding-left: 0.8rem;
+  font-size: 0.8rem;
+  white-space: nowrap;
+  border-left: 1px solid rgb(243 238 226 / 0.3);
+}
+#tip small svg {
+  width: 0.6rem;
+}
+#tip:hover {
+  color: #1a1812;
+  background: #ece4d0;
+}
+#tip:hover small {
+  border-color: rgb(26 24 18 / 0.3);
+}
+#tip:focus-visible {
+  outline: 2px solid #ece4d0;
+  outline-offset: 3px;
+}
+@media (min-width: 46rem) {
+  #tip {
+    --middle: max(50vw, 35rem);
+    position: fixed;
+    left: var(--middle);
+    top: calc(50vh + 3.8rem);
+    transform: translateX(-50%);
+    width: max-content;
+    /* 左の欄にも、窓の右の端にも掛からない幅 */
+    max-width: calc(2 * min(100vw - var(--middle), var(--middle) - 25rem) - 1.5rem);
+    margin: 0;
+  }
+}
+dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.42rem 1.4rem;
+  margin: 2.231rem 0 1.2rem;
+  padding: 1rem 0;
+  border: solid rgb(243 238 226 / 0.22);
+  border-width: 1px 0;
+  font-size: 0.88rem;
+}
+/* 始めるボタンが欄の外にある幅では、そのぶん間を空ける */
+@media (min-width: 46rem) {
+  dl {
+    margin-top: 3.332rem;
+  }
+}
+dt {
+  font-family: 'Helvetica Neue', 'Hiragino Sans', sans-serif;
+  font-size: 0.82rem;
+}
+dd {
+  margin: 0;
+}
+fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.7rem;
+  font-size: 0.88rem;
+}
+label {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  line-height: 1.5;
+}
+input[type='range'] {
+  flex: 1;
+  accent-color: #d9c9a0;
+}
+input[type='checkbox'] {
+  accent-color: #d9c9a0;
+  flex: none;
+}
+
+/* 猫選び。枠は付けず、選んだ顔だけをはっきり見せる */
+#cats {
+  margin: 0 0 1.5rem;
+  gap: 0.35rem;
+}
+#cats legend {
+  padding: 0;
+  font-size: 0.88rem;
+}
+#faces {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 0.2rem 0.1rem;
+  margin: 0 -0.4rem;
+}
+#faces label {
+  display: block;
+  cursor: pointer;
+  border-bottom: 1px solid transparent;
+}
+#faces input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+#faces img {
+  display: block;
+  width: 100%;
+  height: auto;
+  opacity: 0.62;
+  transition: opacity 0.2s;
+}
+#faces label:hover img {
+  opacity: 0.9;
+}
+#faces input:checked + img {
+  opacity: 1;
+}
+#faces label:has(:checked) {
+  border-color: #e9d9a8;
+}
+#faces label:has(:focus-visible) {
+  outline: 2px solid #ece4d0;
+  outline-offset: 1px;
+}
+#about {
+  margin: 0;
+  min-height: 3em;
+  line-height: 1.5;
+}
+#about strong {
+  font-weight: 500;
+  color: #f6e7b4;
+  margin-right: 0.8em;
+}
+/* 酔い止めの点。明るい所でも暗い所でも見えるよう、白い点に細い暗い縁を付ける */
+#dot-mark {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  margin: -3.5px 0 0 -3.5px;
+  border: 1px solid rgb(20 19 15 / 0.55);
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.85);
+  visibility: hidden;
+  pointer-events: none;
+}
+.dot.playing #dot-mark {
+  visibility: visible;
+}
+
+/* ---- 読み込み中: 縁側で眠る猫の写真。床の足あとが座布団まで届くと、目を覚ます。
+   動きは transform と opacity だけなので、裏で計算が詰まっても止まらない */
+#loading {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  overflow: hidden;
+  background: #4a3323;
+  transition:
+    opacity 0.9s 1.5s,
+    visibility 0s 2.4s;
+}
+.ready #loading {
+  opacity: 0;
+  visibility: hidden;
+}
+/* 写真は縦横比を保って画面いっぱいに広げ、猫が必ず収まるように右寄りで切り取る */
+.scene {
+  --w: max(100vw, 100vh * 1672 / 941);
+  position: absolute;
+  width: var(--w);
+  aspect-ratio: 1672 / 941;
+  left: calc((100vw - var(--w)) * 0.66);
+  top: calc((100vh - var(--w) * 941 / 1672) * 0.8);
+}
+.scene img {
+  position: absolute;
+  display: block;
+}
+.scene .sleep {
+  width: 100%;
+  height: 100%;
+}
+.scene .awake {
+  left: 36.483%;
+  top: 34.006%;
+  width: 29.904%;
+  height: 49.947%;
+  opacity: 0;
+  transition: opacity 0.38s;
+}
+.ready .scene .awake {
+  opacity: 1;
+}
+/* 寝息: 背中のあたりだけを重ねて、ごくわずかに膨らませる */
+.breath {
+  position: absolute;
+  left: 56%;
+  top: 37%;
+  width: 33%;
+  height: 38%;
+  background: url(./images/sleep.webp) 83.582% 59.677% / 303.03% 263.158%;
+  -webkit-mask: radial-gradient(closest-side, #000 52%, transparent 96%);
+  mask: radial-gradient(closest-side, #000 52%, transparent 96%);
+  transform-origin: 50% 88%;
+  animation: breath 4.2s ease-in-out infinite;
+}
+@keyframes breath {
+  45%,
+  55% {
+    transform: scale(1.008, 1.024);
+  }
+}
+#prints i {
+  position: absolute;
+  aspect-ratio: 1;
+  background: url(./images/paws.webp) calc(var(--n) * 20%) 0 / 600% 100%;
+  filter: blur(0.5px);
+  mix-blend-mode: multiply;
+  opacity: 0;
+  transition: opacity 0.5s;
+}
+#prints i.on {
+  opacity: 0.62;
+}
+/* 素材を読み始めるボタン。眠っている猫の足もとに置く。右の端は、これから読む量 */
+#fetch {
+  position: absolute;
+  left: 50%;
+  bottom: clamp(1.5rem, 6vh, 4rem);
+  transform: translateX(-50%);
+  display: none;
+  align-items: center;
+  gap: 1.1rem;
+  padding: 1rem 1.8rem;
+  font-size: 1.25rem;
+  white-space: nowrap;
+}
+.asking #fetch {
+  display: flex;
+}
+.failed #fetch {
+  display: none;
+}
+#fetch small {
+  padding-left: 1.1rem;
+  font-size: 0.95rem;
+  letter-spacing: 0;
+  border-left: 1px solid rgb(26 24 18 / 0.3);
+}
+.words {
+  position: absolute;
+  left: clamp(1.6rem, 7vw, 8rem);
+  top: clamp(1.8rem, 11vh, 7rem);
+  display: flex;
+  flex-direction: row-reverse;
+  gap: 1.5rem;
+  writing-mode: horizontal-tb;
+  color: #fffaf0;
+  text-shadow:
+    0 1px 14px rgb(24 32 14 / 0.55),
+    0 0 3px rgb(24 32 14 / 0.35);
+}
+.words strong {
+  writing-mode: vertical-rl;
+  font-weight: 500;
+  font-size: clamp(2.6rem, 9.4vh, 5.4rem);
+  letter-spacing: calc(0.2em * var(--wide));
+  line-height: 1;
+}
+#saying {
+  writing-mode: vertical-rl;
+  margin: clamp(2.6rem, 11vh, 6.4rem) 0 0;
+  min-height: 15em;
+  font-size: clamp(0.98rem, 2.2vh, 1.25rem);
+  letter-spacing: calc(0.22em * var(--wide));
+  line-height: 1.5;
+}
+.failed .words {
+  flex-direction: row;
+  inset: auto 0 0 0;
+  padding: 2rem clamp(1.6rem, 7vw, 8rem);
+  background: rgb(28 20 14 / 0.82);
+  text-shadow: none;
+}
+.failed .words strong {
+  display: none;
+}
+.failed #saying {
+  writing-mode: horizontal-tb;
+  line-break: strict;
+  margin: 0;
+  min-height: 0;
+  letter-spacing: calc(0.03em * var(--wide));
+  line-height: 1.9;
+}
+.failed #loading {
+  transition: none;
+}
+/* 縦書きは日本語と中国語だけ。ほかの言語は横に組む */
+html:not(:lang(ja), :lang(zh)) .words {
+  flex-direction: column;
+  gap: 0.7rem;
+}
+html:not(:lang(ja), :lang(zh)) :is(.words strong, #saying) {
+  writing-mode: horizontal-tb;
+}
+html:not(:lang(ja), :lang(zh)) .words strong {
+  font-size: clamp(2.4rem, 8.4vh, 4.8rem);
+  line-height: 1.15;
+}
+html:not(:lang(ja), :lang(zh)) #saying {
+  margin: 0;
+  min-height: 0;
+  line-height: 1.6;
+}
+/* 縦長の画面では、猫の頭より上に収める */
+@media (max-aspect-ratio: 1) {
+  .words {
+    top: 4vh;
+    gap: 1rem;
+  }
+  .words strong {
+    font-size: 5.6vh;
+  }
+  #saying {
+    margin-top: 3vh;
+    font-size: 1.75vh;
+    letter-spacing: calc(0.12em * var(--wide));
+  }
+}
+/* 右上の小さい地図。紙の地図のように、細い縁だけを付ける */
+#map {
+  position: fixed;
+  top: 1.2rem;
+  right: 1.2rem;
+  width: clamp(8rem, 21vh, 12rem);
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: 1px solid rgb(251 247 236 / 0.85);
+  outline: 1px solid rgb(20 19 15 / 0.35);
+  opacity: 0.9;
+  visibility: hidden;
+  pointer-events: none;
+}
+.map.playing #map {
+  visibility: visible;
+}
+#map-sheet {
+  position: absolute;
+  will-change: transform;
+}
+#map-sheet img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+#map .sign {
+  position: absolute;
+  width: 1.15rem;
+  margin: -0.575rem;
+  fill: none;
+  stroke: #8a2f22;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  paint-order: stroke;
+  filter: drop-shadow(0 0 1.5px #fbf7ec) drop-shadow(0 0 1.5px #fbf7ec);
+}
+/* 猫の印と、見ている方に広がる扇 */
+#map-cat {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1.15rem;
+  margin: -0.575rem;
+  overflow: visible;
+  fill: #26221b;
+  stroke: #fffaf0;
+  stroke-width: 2.2;
+  stroke-linejoin: round;
+  will-change: transform;
+}
+#map-cat .view {
+  fill: rgb(255 250 240 / 0.62);
+  stroke: rgb(38 34 27 / 0.35);
+  stroke-width: 0.8;
+}
+body:not(.ready) #menu {
+  visibility: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  .breath {
+    animation: none;
+  }
+}

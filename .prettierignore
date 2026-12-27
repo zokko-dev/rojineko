@@ -1,0 +1,13 @@
+dist
+build
+assets
+tools
+public
+pipeline/*.py
+*.md
+docs
+package-lock.json
+src/render/guesses.json
+src/render/made.json
+src/render/quilts.json
+tests/town.json
