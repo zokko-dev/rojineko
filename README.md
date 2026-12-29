@@ -19,6 +19,7 @@ There is no score and no goal. Climb the walls, get up to mischief, nap in a pat
 - An alley, a shopping street, a shrine on a hill and gardens. Every house can be climbed to the roof.
 - Movement modelled on real cats: they gather, push off, grab the ledge and haul themselves up.
 - Proper cat mischief. Nudge a vase off the shelf, send the greengrocer's apples rolling, poke holes in a paper screen, claw a cardboard box to pieces, drag the washing off the line.
+- Foxtail grass taller than you are. Creep through it and the sparrows won't see you coming.
 - Paw prints that stay. Walk across the wet concrete and your tracks are still there next time you open the game.
 - Four neighborhood cats that roam the walls and rooftops. Tap one with your paw to start a game of tag.
 - See the town through the cat’s eyes, from behind the cat, or from a camera on its collar.

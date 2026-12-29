@@ -33,8 +33,9 @@ const {
 
 /** 株の形の種類。 */
 const KINDS = 3
-/** 穂の毛まで描く距離と、描くのをやめる距離（m）。 */
-const NEAR = 3.4,
+/** 葉が目の前に来うる距離、穂の毛まで描く距離、描くのをやめる距離（m）。 */
+const CLOSE = 0.75,
+  NEAR = 3.4,
   END = 34
 /** 頂点の印: 葉、茎、穂の芯、穂の毛。 */
 const LEAF = 0,
@@ -287,7 +288,7 @@ class Batch {
 /** 草むらの草（エノコログサ）。猫の体に押し分けられ、通り過ぎると戻る。 */
 export class Foxtails {
   readonly group = new THREE.Group()
-  private readonly kinds: { list: Tuft[]; near: Batch; far: Batch }[]
+  private readonly kinds: { list: Tuft[]; close: Batch; near: Batch; far: Batch }[]
   /** 猫の体の、前の端と後ろの端。この線のまわりの草が、左右へ分かれる。 */
   private readonly nose: N = uniform(new THREE.Vector3(0, -100, 0)).setGroup(renderGroup)
   private readonly rump: N = uniform(new THREE.Vector3(0, -100, 1)).setGroup(renderGroup)
@@ -298,22 +299,24 @@ export class Foxtails {
     list: Tuft[],
   ) {
     const S = town.shading,
-      skin = this.skin(S),
+      skin = this.skin(S, false),
+      airy = this.skin(S, true),
       bare = depthMaterial(null, this.rest().world)
     this.kinds = Array.from({ length: KINDS }, (_, k) => {
       const mine = list.filter((t) => Math.floor(t.seed * KINDS) === k),
         fine = new Clump(k, true).done(),
         rough = new Clump(k, false).done(),
+        close = new Batch(fine, airy, mine.length),
         near = new Batch(fine, skin, mine.length),
         far = new Batch(rough, skin, mine.length),
         shade = new Batch(rough, bare, mine.length)
-      this.group.add(near.mesh, far.mesh)
+      this.group.add(close.mesh, near.mesh, far.mesh)
       if (mine.length) {
         const box = new THREE.Box3().setFromPoints(mine.map((t) => t.at)).expandByScalar(0.6)
         shade.show(mine)
         town.shadow.add(shade.mesh, box)
       }
-      return { list: mine, near, far }
+      return { list: mine, close, near, far }
     })
   }
 
@@ -345,7 +348,11 @@ export class Foxtails {
     return wind.add(vec3(off.x.div(d), -0.5, off.z.div(d)).mul(push.mul(soft.add(h.mul(0.35))).mul(0.24)))
   }
 
-  private skin(S: Shading): THREE.MeshBasicNodeMaterial {
+  /**
+   * airy は、目のすぐ前に来た葉を、点々と抜いて視界をふさがないようにするか。
+   * 抜くと、手前の葉に隠れた所の計算を GPU が省けなくなるので、近くの株だけに使う。
+   */
+  private skin(S: Shading, airy: boolean): THREE.MeshBasicNodeMaterial {
     const m = still(new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide })),
       { world, foot, h, turn } = this.rest(),
       stem = attribute('stem', 'vec4'),
@@ -354,8 +361,8 @@ export class Foxtails {
       rnd = varying(stem.z.mul(0.62).add(attribute('iTurn', 'vec4').z.mul(0.38))),
       hv = varying(h),
       is = (k: number) => smoothstep(0.5, 0.4, abs(kind.sub(k)))
-    m.name = 'foxtail'
-    m.alphaTest = 0.5
+    m.name = airy ? 'foxtailclose' : 'foxtail'
+    if (airy) m.alphaTest = 0.5
     // 穂の毛は、カメラへ向けた細い三角。離れるほど太くして、消えたりちらついたりするのを防ぐ
     const now = world.add(this.bend(S, foot, h)),
       to = cameraPosition.sub(now),
@@ -397,8 +404,7 @@ export class Foxtails {
       bias: 2,
       sunAt: varying(world),
     })
-    // 目のすぐ前に来た葉は、点々と抜いて視界をふさがない
-    m.colorNode = vec4(lit, S.fadeNear(float(1), 0.045, 0.13))
+    m.colorNode = airy ? vec4(lit, S.fadeNear(float(1), 0.045, 0.13)) : lit
     return m
   }
 
@@ -408,19 +414,21 @@ export class Foxtails {
       c = Math.cos(cat.yaw)
     this.nose.value.set(cat.pos.x - s * 0.13, cat.pos.y, cat.pos.z - c * 0.13)
     this.rump.value.set(cat.pos.x + s * 0.34, cat.pos.y, cat.pos.z + c * 0.34)
-    for (const { list, near, far } of this.kinds) {
-      const a: Tuft[] = [],
-        b: Tuft[] = []
+    for (const { list, close, near, far } of this.kinds) {
+      const touching: Tuft[] = [],
+        hairy: Tuft[] = [],
+        plain: Tuft[] = []
       for (const t of list) {
         this.ball.center.copy(t.at).y += 0.25
         const d = t.at.distanceTo(eye)
         // 遠いほど間引く
         if (d > END || (d > 14 && (t.seed * 97) % 1 < (d - 14) / 32)) continue
         if (!frustum.intersectsSphere(this.ball) || !this.town.sees(t.at)) continue
-        ;(d < NEAR ? a : b).push(t)
+        ;(d < CLOSE ? touching : d < NEAR ? hairy : plain).push(t)
       }
-      near.show(a)
-      far.show(b)
+      close.show(touching)
+      near.show(hairy)
+      far.show(plain)
     }
   }
 }
