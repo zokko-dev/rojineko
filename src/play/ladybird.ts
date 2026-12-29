@@ -36,6 +36,8 @@ export interface Stalk {
 /** 登る速さと、飛ぶ速さ（m/s）。 */
 const CLIMB = 0.011,
   FLY = 0.75
+/** 1 匹あたりの数値の数。 */
+const SLOT = 20
 /** 体の長さの半分（m）。 */
 const HALF = 0.0041
 
@@ -57,6 +59,8 @@ export class Ladybird {
   readonly pos = new THREE.Vector3()
   yaw = 0
   private mode: 'climb' | 'rest' | 'fly' = 'climb'
+  /** 飛んで行く先の葉。着くまでは、on は飛び立った葉のまま。 */
+  private next: number
   private clock = 0
   private readonly to = new THREE.Vector3()
   private readonly vel = new THREE.Vector3()
@@ -66,6 +70,7 @@ export class Ladybird {
     public on: number,
     private readonly rnd: () => number,
   ) {
+    this.next = on
     this.k = 0.3 + 0.5 * rnd()
     alongStalk(stalks[on], this.k, this.pos)
   }
@@ -77,7 +82,8 @@ export class Ladybird {
   update(dt: number, cat: THREE.Vector3, speed: number): void {
     const here = this.stalks[this.on]
     if (this.mode !== 'fly') {
-      alongStalk(here, this.k, this.pos)
+      // 着いた直後は、葉の上の位置へなめらかに寄せる
+      this.pos.lerp(alongStalk(here, this.k, this.to), this.air > 0.01 ? 1 - Math.exp(-dt * 14) : 1)
       // 立ち止まりながら登る
       this.clock -= dt
       if (this.mode === 'climb') {
@@ -107,8 +113,9 @@ export class Ladybird {
     this.vel.lerp(way, 1 - Math.exp(-dt * 4))
     this.pos.addScaledVector(this.vel, dt)
     this.yaw = Math.atan2(this.vel.x, this.vel.z)
-    if (far < 0.05 || this.clock > 9) {
+    if (far < 0.05 || this.clock > 20) {
       this.mode = 'climb'
+      this.on = this.next
       this.clock = 0.8
       this.k = 0.3
     }
@@ -120,12 +127,11 @@ export class Ladybird {
   }
 
   private launch(): void {
-    alongStalk(this.stalks[this.on], this.k, this.pos)
     this.mode = 'fly'
     this.clock = 0
     this.vel.set(0, 0.35, 0)
-    this.on = (this.on + 1 + Math.floor(this.rnd() * (this.stalks.length - 1))) % this.stalks.length
-    alongStalk(this.stalks[this.on], 0.3, this.to)
+    this.next = (this.on + 1 + Math.floor(this.rnd() * (this.stalks.length - 1))) % this.stalks.length
+    alongStalk(this.stalks[this.next], 0.3, this.to)
   }
 }
 
@@ -223,7 +229,9 @@ function beetle(): THREE.BufferGeometry {
 export class Ladybirds {
   readonly group = new THREE.Group()
   readonly list: Ladybird[]
-  private readonly put: THREE.InstancedBufferAttribute[]
+  private readonly data: THREE.InstancedInterleavedBuffer
+  /** 1 コマ前の位置。動きのぼけと、輪郭のならしに使う。 */
+  private readonly was: THREE.Vector3[]
   private readonly bugs: THREE.Mesh
 
   constructor(
@@ -297,13 +305,10 @@ export class Ladybirds {
       room = this.list.length
     for (const k of ['position', 'normal', 'mark']) g.setAttribute(k, shape.getAttribute(k))
     g.setIndex(shape.getIndex())
-    const slot = (name: string) => {
-      const a = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, room) * 4), 4).setUsage(THREE.DynamicDrawUsage)
-      g.setAttribute(name, a)
-      return a
-    }
-    // foot と lean は、いる葉の値。free は飛んでいる位置と度合い、way は葉の上の位置・向き・翅の開き
-    this.put = ['foot', 'lean', 'free', 'way'].map(slot)
+    // foot と lean は、いる葉の値。free は飛んでいる位置と度合い、way は葉の上の位置・向き・翅の開き、move は 1 コマで動いた量
+    this.data = new THREE.InstancedInterleavedBuffer(new Float32Array(Math.max(1, room) * SLOT), SLOT).setUsage(THREE.DynamicDrawUsage)
+    ;['foot', 'lean', 'free', 'way', 'move'].forEach((k, i) => g.setAttribute(k, new THREE.InterleavedBufferAttribute(this.data, 4, i * 4)))
+    this.was = this.list.map((b) => b.pos.clone())
     g.instanceCount = room
     const free = attribute('free', 'vec4'),
       way = attribute('way', 'vec4'),
@@ -365,7 +370,8 @@ export class Ladybirds {
           bias: 0.3,
         }),
       )
-    skin.positionNode = S.place(centre.add(frame(local)))
+    const now = centre.add(frame(local))
+    skin.positionNode = S.place(now, now.sub(attribute('move', 'vec4').xyz.mul(free.w)))
     this.bugs = new THREE.Mesh(g, skin)
     this.bugs.frustumCulled = false
     this.bugs.renderOrder = 6
@@ -382,16 +388,24 @@ export class Ladybirds {
     const near = this.stalks.some((s) => s.foot.distanceToSquared(eye) < 18 * 18)
     this.group.visible = near && this.list.length > 0
     if (!this.group.visible) return
-    const [foot, lean, free, way] = this.put
+    const A = this.data.array as Float32Array
     this.list.forEach((b, i) => {
+      const was = this.was[i].copy(b.pos)
       if (dt > 0) b.update(dt, cat, speed)
-      const s = b.stalks[b.on]
-      foot.setXYZW(i, s.foot.x, s.foot.y, s.foot.z, s.high)
-      lean.setXYZW(i, s.lean.x, s.lean.y, s.lean.z, s.bow)
-      free.setXYZW(i, b.pos.x, b.pos.y, b.pos.z, ease(b.air))
-      way.setXYZW(i, b.k, b.yaw, b.open, 0)
+      const s = b.stalks[b.on],
+        { x, y, z } = b.pos
+      A.set(
+        [
+          ...[s.foot.x, s.foot.y, s.foot.z, s.high],
+          ...[s.lean.x, s.lean.y, s.lean.z, s.bow],
+          ...[x, y, z, ease(b.air)],
+          ...[b.k, b.yaw, b.open, 0],
+          ...[x - was.x, y - was.y, z - was.z, 0],
+        ],
+        i * SLOT,
+      )
     })
-    for (const a of this.put) a.needsUpdate = true
+    this.data.needsUpdate = true
   }
 }
 

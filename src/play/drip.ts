@@ -30,12 +30,17 @@ export class Drip {
   private wait = WAIT
   private next = 0
 
+  /** すぐにやめて、足を下ろす。はたくときは、前足を譲る。 */
+  stop(): void {
+    this.leg = -1
+    this.up = this.swing = 0
+    this.wait = WAIT
+  }
+
   /** wet は足の濡れ具合（0〜1）、calm は乾いた所で立ち止まっているか。戻り値は、しずくが落ちる（drop）、しぶきが飛ぶ（spray）、振り終えた（done）。 */
   update(dt: number, wet: number, calm: boolean): 'drop' | 'spray' | 'done' | null {
     if (!calm) {
-      this.leg = -1
-      this.up = this.swing = 0
-      this.wait = WAIT
+      this.stop()
       return null
     }
     if (this.leg < 0) {

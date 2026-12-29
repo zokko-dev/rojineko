@@ -102,6 +102,7 @@ export class Motes {
       edge = varying(
         smoothstep(BOX.x * 0.48, BOX.x * 0.3, far)
           .mul(smoothstep(0.1, 0.32, far))
+          .mul(smoothstep(BOX.y * 0.5, BOX.y * 0.36, at.y.sub(cameraPosition.y).abs()))
           .mul(mix(float(1), this.fluffy, fluff)),
       )
     m.colorNode = Fn(() => {

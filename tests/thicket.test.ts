@@ -1,5 +1,6 @@
 import { Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
+import { ease } from '../src/core/math'
 import { Rng } from '../src/core/rng'
 import { Cover, TALL, type ThicketDef } from '../src/play/cover'
 import { Drip } from '../src/play/drip'
@@ -185,6 +186,25 @@ describe('てんとう虫', () => {
     }
     expect(flew).toBeGreaterThan(2)
     expect(seen.size).toBeGreaterThan(2)
+  })
+
+  it('飛び立つときも着くときも、描く位置が飛び飛びにならない', () => {
+    const b = bug(),
+      leaf = new Vector3(),
+      drawn = () => alongStalk(stalks[b.on], b.k, leaf).clone().lerp(b.pos, ease(b.air))
+    let was = drawn(),
+      most = 0,
+      flew = 0
+    for (let t = 0; t < 200; t += DT) {
+      if (b.flying) flew++
+      b.update(DT, far, 0)
+      const now = drawn()
+      most = Math.max(most, now.distanceTo(was))
+      was = now
+    }
+    expect(flew).toBeGreaterThan(60)
+    // 1 コマで 2 cm は、秒速 1.2 m
+    expect(most).toBeLessThan(0.02)
   })
 
   it('そっと見ていれば逃げず、触れそうに寄るか、駆け寄るか、はたくと飛ぶ', () => {

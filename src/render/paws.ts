@@ -115,8 +115,8 @@ export class Paws {
   touch: Touch | null = null
   flick: Flick | null = null
   feelers: Feelers = { left: 0, right: 0, grass: 0 }
-  /** はたく・添える・爪をとぐときの、手首の位置と、その度合い（0〜1）。左、右の順。後ろから見た体（stray/self.ts）が使う。 */
-  readonly hands = [0, 1].map(() => ({ at: new THREE.Vector3(), k: 0 }))
+  /** はたく・添える・爪をとぐときの、手首の位置と、その度合い（0〜1）。左、右の順。idle は、濡れた足を振っているだけで、何かに向けていないこと。後ろから見た体（stray/self.ts）が使う。 */
+  readonly hands = [0, 1].map(() => ({ at: new THREE.Vector3(), k: 0, idle: false }))
   private readonly palm = new THREE.Vector3()
   private readonly rightPalm = new THREE.Vector3()
   private paired = false
@@ -364,6 +364,7 @@ export class Paws {
   private makeWhiskers(): void {
     const pos: number[] = [],
       k: number[] = [],
+      hair: number[] = [],
       idx: number[] = []
     for (const s of [-1, 1])
       for (let i = 0; i < 4; i++) {
@@ -380,6 +381,7 @@ export class Paws {
             w = 0.00011 * (1 - t * 0.85)
           pos.push(x, y - w, z, x, y + w, z)
           k.push(t, t)
+          hair.push(i + (s > 0 ? 4 : 0), i + (s > 0 ? 4 : 0))
           if (j < 14) {
             const a = base + j * 2
             idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2)
@@ -389,6 +391,7 @@ export class Paws {
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
     g.setAttribute('k', new THREE.Float32BufferAttribute(k, 1))
+    g.setAttribute('hair', new THREE.Float32BufferAttribute(hair, 1))
     g.setIndex(idx)
     const m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false }),
       a = attribute('k', 'float'),
@@ -396,7 +399,7 @@ export class Paws {
       right = positionGeometry.x.greaterThan(0),
       // 物に触れた側は、内と後ろへしなる。草の中では、1 本ずつばらばらに弾かれる
       press = select(right, this.bent.y, this.bent.x),
-      flit = (TSL as N).sin(this.S.time.mul(31).add(positionGeometry.y.mul(900)).add(positionGeometry.x.mul(40)))
+      flit = (TSL as N).sin(this.S.time.mul(31).add(attribute('hair', 'float').mul(2.4)))
     m.positionNode = this.S.offset(
       this.sway
         .add(
@@ -466,6 +469,12 @@ export class Paws {
     this.hit = 0
     this.hitLeg = 1 - this.hitLeg
     this.armed = true
+    // 濡れて振っていた足ではたくときは、上げている所から始める
+    if (this.flick?.leg === this.hitLeg) {
+      const leg = this.legs[this.hitLeg]
+      leg.lift.copy(leg.wrist)
+      leg.liftPitch = leg.pitch.x
+    }
     return true
   }
 
@@ -779,6 +788,7 @@ export class Paws {
       }
       const hand = this.hands[i]
       hand.k = 0
+      hand.idle = false
       if (this.hit < 1 && i === this.hitLeg) {
         // 引いて構え、すばやく伸ばして内へ払い、力を抜いて戻す
         const h = this.hit,
@@ -834,7 +844,7 @@ export class Paws {
         loose = 0.3
       }
       const { flick } = this
-      if (flick && flick.leg === i && flick.up > 0) {
+      if (flick && flick.leg === i && flick.up > 0 && !moving) {
         // 濡れた足を胸の前へ上げ、手首から先を垂らして振る
         const k = flick.up
         if (leg.down) release()
@@ -851,6 +861,7 @@ export class Paws {
         curl = lerp(curl, -0.6 - 0.45 * flick.swing, k)
         load = 0
         hand.k = Math.max(hand.k, k)
+        hand.idle = true
         onFloor = false
         clinging = true
         loose = 0.12

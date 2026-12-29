@@ -692,13 +692,16 @@ export class Play {
   /** 乾いた所で立ち止まると、濡れた前足を振る。 */
   private flick(dt: number, cat: Cat): void {
     const { drip, traces } = this,
+      // 前足の着く所。体が水の外でも、足が水の中なら、振っても濡れ直すだけになる
+      paws = this.probe.set(cat.pos.x - Math.sin(cat.yaw) * 0.065, cat.pos.y, cat.pos.z - Math.cos(cat.yaw) * 0.065),
       calm =
         cat.mode === 'ground' &&
         cat.speed < 0.08 &&
         cat.crouch < 0.3 &&
         cat.groundTag !== 'grass' &&
         !this.touch &&
-        !this.marks.waterAt(cat.pos),
+        !this.marks.waterAt(cat.pos) &&
+        !this.marks.waterAt(paws),
       leg = drip.leg,
       did = drip.update(dt, traces.wet, calm)
     if (!did) return
@@ -844,7 +847,9 @@ export class Play {
       this.reply(s, dir)
       return
     }
-    const c = this.hanging.find(at, dir, REACH) ?? this.thicket.find(at, dir, REACH) ?? contact(this.col, at, dir, REACH + PAW)
+    // 茂みの中の石や柱に届くなら、草より先にそちらが応える
+    const face = contact(this.col, at, dir, REACH + PAW),
+      c = this.hanging.find(at, dir, REACH) ?? (face && face.tag !== 'grass' ? face : null) ?? this.thicket.find(at, dir, REACH) ?? face
     if (!c) return
     const box = c.face !== undefined && this.cartons.atFace(c.face)
     if (box) {

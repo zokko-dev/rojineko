@@ -134,7 +134,7 @@ class Clump {
         if (!i) continue
         const w = v - 3,
           next = k === 2 ? -2 : 1
-        this.idx.push(w, w + next, v, v, w + next, v + next)
+        this.idx.push(w, v, w + next, v, v + next, w + next)
       }
     }
   }
@@ -310,6 +310,9 @@ export class Foxtails {
         near = new Batch(fine, skin, mine.length),
         far = new Batch(rough, skin, mine.length),
         shade = new Batch(rough, bare, mine.length)
+      // 目の前の草は町より先に描き、隠れる所の計算を省く（町は、近い順に 0 から並ぶ）
+      close.mesh.userData.d = -2
+      near.mesh.userData.d = -1
       this.group.add(close.mesh, near.mesh, far.mesh)
       if (mine.length) {
         const box = new THREE.Box3().setFromPoints(mine.map((t) => t.at)).expandByScalar(0.6)

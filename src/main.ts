@@ -87,8 +87,10 @@ async function boot(ui: Ui): Promise<void> {
   const press = new Press(),
     usePaw = (dt: number, held: boolean) => {
       const act = press.update(dt, held && cat.mode !== 'gather')
-      if (act === 'raise') paws.raise()
-      else if (act === 'strike') {
+      if (act === 'raise') {
+        paws.raise()
+        play.drip.stop()
+      } else if (act === 'strike') {
         if (play.bite(cat, face.at, cat.look(look))) paws.lower()
         else {
           const hit = paws.strike(look)

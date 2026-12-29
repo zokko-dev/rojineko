@@ -43,7 +43,7 @@ const FORE = 0.17,
 const SIDES = [-0.1, -0.05, 0, 0.05, 0.1]
 
 /** 前足で物に触れているときの、手首の位置と、その度合い（0〜1）。左、右の順。 */
-export type Hands = readonly { at: THREE.Vector3; k: number }[]
+export type Hands = readonly { at: THREE.Vector3; k: number; idle?: boolean }[]
 
 export class Self {
   readonly figure: Figure
@@ -102,8 +102,13 @@ export class Self {
       { root } = figure
     root.visible = true
     figure.detail(0, true)
-    const busy = hands.some((h) => h.k > 0.05)
-    this.face(dt, cat, busy)
+    const busy = hands.some((h) => h.k > 0.05 && !h.idle)
+    this.face(
+      dt,
+      cat,
+      busy,
+      hands.some((h) => h.idle),
+    )
     this.choose(cat, busy, drowsy)
     this.normal.lerp(cat.onFoot ? cat.groundNormal : up, this.fresh ? 1 : 1 - Math.exp(-dt * 14)).normalize()
     root.quaternion.setFromUnitVectors(up, this.normal)
@@ -137,8 +142,8 @@ export class Self {
     this.fresh = false
   }
 
-  /** 体の向き。動いていれば進む向き、立ち止まっていれば、顔を向けきれなくなったときだけ踏み替える。 */
-  private face(dt: number, cat: Cat, busy: boolean): void {
+  /** 体の向き。動いていれば進む向き、立ち止まっていれば、顔を向けきれなくなったときか、濡れた足を振る（idle）ときだけ踏み替える。 */
+  private face(dt: number, cat: Cat, busy: boolean, idle: boolean): void {
     const look = cat.yaw + Math.PI,
       n = cat.climbNormal
     let want = this.yaw,
@@ -160,7 +165,7 @@ export class Self {
     else if (cat.speed > 0.25) want = Math.atan2(cat.vel.x, cat.vel.z)
     else if (cat.onFoot) {
       const off = Math.abs(wrap(look - this.yaw))
-      this.turning = off > (this.turning ? 0.12 : 0.95)
+      this.turning = off > (this.turning || idle ? 0.12 : 0.95)
       if (this.turning) want = look
       rate = 5
     }
