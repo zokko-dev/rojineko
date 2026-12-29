@@ -16,7 +16,7 @@
 - `src/props/` … 小物と木の形を読むプログラム。Worker で動き、描画には依存しない。書く側（`pipeline/shapes/`）も同じプログラムを使う。
 - `src/render/` … 描画（three.js の WebGPU）。光の計算は `shading.ts` に集めてある。
 - `src/play/` … 遊び。雀、倒す・割る・掘る・汚すいたずら、日だまりの昼寝、蝶、遠くの鳥の声。いたずらできる物は、触るまでは町の一部として描き、触れた物だけを動く物に差し替えるので、数が増えても重くなりにくい。動きの中身（`flock.ts`・`body.ts`・`nap.ts`・`flit.ts`・`chorus.ts`）は描画に依存しない。置く場所は `places.json`。
-- `src/stray/` … 町に暮らす猫の形・骨格・動き・毛色。配るのは短毛と長毛の形と絵だけで、子猫の体つき、ほかの毛色、動きは計算で作る。作り方は [models/cats/README.md](../models/cats/README.md)。
+- `src/stray/` … 町に暮らす猫の形・骨格・動き・毛色。[zokko-cat-3d](https://github.com/zokko-dev/zokko-cat-3d) の猫を軽くした物で、毛は絵に焼き込んである。作り方は [models/cats/README.md](../models/cats/README.md)。
 - `src/core/files.ts`・`parcel.ts`、`src/render/assets.ts`・`bc.ts` … 素材の読み込み（次の「素材の配り方」）。
 - `src/worker.ts` … 画面を止めずに計算する、裏の Worker。町の組み立てと、前足と毛・雀の羽の絵・映り込みの空・落ちた洗濯物の形を受け持つ。頼む側は `src/core/aside.ts`。
 - `src/audio/` … 足音と風は素材と速さに合わせてその場で合成し、曲・環境音・鳴き声は録音を流す。
@@ -208,7 +208,7 @@ npm run preview    # 書き出した物を手元で確かめる
 | 曲・環境音・鳴き声 | 2.9 MB |
 | 町の組み立ての手順、小物と木の形 | 1.8 MB |
 | 焼いた光と空の絵 | 1.3 MB |
-| 町の猫（形と絵） | 1.0 MB |
+| 町の猫（形・動き・絵） | 0.5 MB |
 | 光の格子など | 0.5 MB |
 | 画面の絵 | 0.4 MB |
 | 文書とプログラム（配信サービスが圧縮するとき） | 0.5 MB |

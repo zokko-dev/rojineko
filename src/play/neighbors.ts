@@ -3,23 +3,24 @@ import type { Collider } from '../core/collider'
 import type { Tag } from '../core/ground'
 import { arcPoint, ballistic, G } from '../core/leap'
 import { approach, clamp, step } from '../core/math'
-import type { Motion } from '../stray/moves'
-import type { Build } from '../stray/rig'
+import type { Coat } from '../stray/looks'
+import { RISING, type Motion } from '../stray/moves'
 
 // x, z, 足場の高さの目安。段差は跳ぶ。4 番目は跳躍の頂点を高い側の足場から測った値。
 // 0 なら屋根の勾配に沿って走る。ridge は同じ屋根の棟を跳び越すところ。
 type Mark = [x: number, z: number, height?: number, jump?: number, over?: 'ridge']
 interface Patrol {
-  build: Build
-  coat: string
+  coat: Coat
+  /** 体の大きさ。cat-3d の実寸の猫を 1 とする。 */
+  size: number
   approach: Mark[]
   branches: [Mark[], Mark[]]
 }
 
 const patrols: Patrol[] = [
   {
-    build: 'adult',
-    coat: 'Ginger',
+    coat: 'chatora',
+    size: 0.94,
     // 公園の奥から土管を抜け、塀の向こうの庭で分かれる。
     approach: [
       [10.36, -20.05],
@@ -83,8 +84,8 @@ const patrols: Patrol[] = [
     ],
   },
   {
-    build: 'long',
-    coat: 'Brown',
+    coat: 'kijishiro',
+    size: 0.97,
     // 西の路地の塀に上がり、屋根と家の裏の二手に分かれる。
     approach: [
       [-18.65, -13.4],
@@ -154,8 +155,8 @@ const patrols: Patrol[] = [
     ],
   },
   {
-    build: 'adult',
-    coat: 'Mackerel',
+    coat: 'sabashiro',
+    size: 0.94,
     // 商店街の店先から、自販機へ向かうか向かいの店の間に入る。
     approach: [
       [26.75, -8.05],
@@ -234,8 +235,8 @@ const patrols: Patrol[] = [
     ],
   },
   {
-    build: 'adult',
-    coat: 'Calico',
+    coat: 'mike',
+    size: 0.9,
     // 路地の南口から、左右の家の室外機を足場にして二階の屋根へ。
     approach: [
       [0.72, 18.25],
@@ -418,8 +419,8 @@ export class Neighbor {
   private readonly target = new Vector3()
 
   constructor(
-    readonly build: Build,
-    readonly coat: string,
+    readonly coat: Coat,
+    readonly size: number,
     approach: Mark[],
     branches: [Mark[], Mark[]],
     private readonly col: Collider,
@@ -458,6 +459,7 @@ export class Neighbor {
     if (d < 0 || this.probe.addScaledVector(dir, -Math.min(reach, d)).lengthSq() > 0.2 ** 2 || this.col.blocked(eye, center)) return false
     if (this.state === 'walk' || this.state === 'rest') {
       this.state = 'run'
+      this.pause = 0
       this.grace = 0.55 // 誘った前足や、走り出す瞬間の体の重なりでは捕まらない
     } else if (this.state === 'run' && this.grace <= 0) this.caught()
     return true
@@ -472,7 +474,11 @@ export class Neighbor {
 
   update(dt: number, player: Vector3, sprint: number) {
     this.grace -= dt
-    if (this.state === 'rest' && (this.rest -= dt) <= 0) this.state = 'walk'
+    if (this.state === 'rest' && (this.rest -= dt) <= 0) {
+      // 立ち上がってから歩き出す
+      this.state = 'walk'
+      this.pause = RISING
+    }
     // 屋根へ跳ぶ前のひと呼吸の間も、追いついたかどうかは毎コマ調べる。
     const moving = Math.max(0, dt - this.pause)
     this.pause = Math.max(0, this.pause - dt)
@@ -480,7 +486,7 @@ export class Neighbor {
       this.pace(moving, sprint)
       this.move(moving, player)
     }
-    if (this.pause > 0) this.face(this.next.path.getTangent(0, this.probe), dt)
+    if (this.pause > 0 && this.state !== 'walk') this.face(this.next.path.getTangent(0, this.probe), dt)
 
     // 遊び手も町の猫も、同じコマの移動を終えた場所で比べる。
     const d = this.pos.distanceTo(player)
@@ -501,6 +507,7 @@ export class Neighbor {
     this.gaze = approach(this.gaze, this.state === 'run' ? 0 : Math.sin(look) * step(4, 0.5, d) * 0.5, 5, dt)
     if (this.flight) this.motion = 'Leap'
     else if (this.speed > 0) this.motion = this.speed > 1.25 ? 'Run' : 'Walk'
+    else if (this.state === 'walk') this.motion = 'Rise'
     else this.motion = this.pause > 0 || this.rest > 2.6 ? 'Idle' : 'Sit'
   }
 
@@ -584,7 +591,7 @@ export class Neighbor {
 export class Neighbors {
   readonly cats: Neighbor[]
   constructor(col: Collider) {
-    this.cats = patrols.map(({ build, coat, approach, branches }) => new Neighbor(build, coat, approach, branches, col))
+    this.cats = patrols.map(({ coat, size, approach, branches }) => new Neighbor(coat, size, approach, branches, col))
   }
 
   tap(eye: Vector3, dir: Vector3, reach: number) {

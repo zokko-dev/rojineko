@@ -87,7 +87,7 @@ Issue と Pull Request を歓迎する。送る前に `npm run format`、`npm ru
 
 | 素材 | 出どころ | 条件 |
 |---|---|---|
-| [町の猫](models/cats/README.md)の原型 | [Grab3D](https://grab3d.com/) の AI 支援素材を加工 | [CC0](models/cats/Grab3D-CC0.txt) |
+| [町の猫](models/cats/README.md) | [zokko-cat-3d](https://github.com/zokko-dev/zokko-cat-3d) を軽くした物 | MIT |
 | テクスチャ・モデル・空 | [Poly Haven](https://polyhaven.com/) | CC0 |
 | 看板の文字、アイコンの「こ」 | しっぽり明朝 B1、Zen 角ゴシック New、Zen 丸ゴシック、Dela Gothic One、Klee One（[Google Fonts](https://fonts.google.com/)） | SIL Open Font License |
 | 曲・環境音・鳴き声 | Stable Audio 3 で生成 | [Stability AI の規約](https://stability.ai/license) |

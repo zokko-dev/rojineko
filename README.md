@@ -87,7 +87,7 @@ The code is released under the [MIT License](LICENSE). Assets come from several 
 
 | Asset | Source | Terms |
 |---|---|---|
-| Base meshes for [neighborhood cats](models/cats/README.md) | Adapted from AI-assisted [Grab3D](https://grab3d.com/) models | [CC0](models/cats/Grab3D-CC0.txt) |
+| [Neighborhood cats](models/cats/README.md) | Slimmed down from [zokko-cat-3d](https://github.com/zokko-dev/zokko-cat-3d) | MIT |
 | Textures, models, sky | [Poly Haven](https://polyhaven.com/) | CC0 |
 | Lettering on the shop signs and the icon | Shippori Mincho B1, Zen Kaku Gothic New, Zen Maru Gothic, Dela Gothic One, Klee One ([Google Fonts](https://fonts.google.com/)) | SIL Open Font License |
 | Music, ambience, meows | Generated with Stable Audio 3 | [Stability AI's terms](https://stability.ai/license) |

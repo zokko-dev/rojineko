@@ -1,43 +1,64 @@
-// 町の猫を、元の素材から配る形まで作り直す。 node pipeline/cats/build.mjs [元の素材の置き場]
-//   元の素材（cat.glb と maine-rigged.glb）→ public/play/cat-*.bin.gz（形）、public/tex/cat-*_c.avif（絵）
+// 町の猫を、cat-3d のキジ白から、配る形まで作り直す。 node pipeline/cats/build.mjs [cat-3d/kijishiro/web の道]
+//   → public/play/cat.bin.gz（形・骨・動き）、public/tex/cat-*_c.avif（毛色ごとの絵）、public/tex/cat_g.avif（毛筋の絵）
 // 途中の絵と形は build/cats に残る。Node.js 22.18 以降（.ts をそのまま読むため）と uv が要る。
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import sharp from 'sharp'
 import { pack } from '../../src/core/parcel.ts'
-import { write } from '../../src/stray/mesh.ts'
-import { KINDS, body } from './body.mjs'
-import { arrange, shoot } from './photo.mjs'
-import { assign, choose, look } from './views.mjs'
+import { UV_STEPS, write } from '../../src/stray/model.ts'
+import { body, whiskers } from './body.mjs'
+import { motions, reduce } from './clips.mjs'
+import { FINE, SIZE, paint } from './coats.mjs'
+import { source } from './source.mjs'
 
 const root = fileURLToPath(new URL('../../', import.meta.url)),
-  from = resolve(process.argv[2] ?? join(root, 'build/cat-review/grab3d')),
+  web = resolve(process.argv[2] ?? join(root, '../cat-3d/kijishiro/web')),
   work = join(root, 'build/cats')
-/** 絵の幅（画素）。高さは、並べ終えたときに決まる。 */
-const WIDTH = 2048
 mkdirSync(work, { recursive: true })
 
-for (const [kind, { shots, scale, face }] of Object.entries(KINDS)) {
-  const { source, points, whole, low, step, near, far } = await body(kind, from),
-    views = [...choose(points, near, shots).map((v) => ({ ...v, scale })), look([0, 0, 1], face.scale)],
-    sheet = (faces) => {
-      // 顔は、最後の、大きく写した 1 枚を使う。ほかの所には使わない
-      const inFace = (f) =>
-          [face.y, face.z].every((least, i) => [0, 1, 2].reduce((s, k) => s + points[faces[f * 3 + k] * 3 + 1 + i], 0) / 3 > least),
-        favor = (k, f) => (k < shots ? 1 : inFace(f) ? 1.7 : 0)
-      return { faces, views: assign(points, faces, views, favor) }
-    },
-    { tiles, sheets, size } = arrange(points, [near, far].map(sheet), views, WIDTH)
-  await sharp(shoot(source, tiles, size), { raw: { width: size[0], height: size[1], channels: 3 } })
-    .png()
-    .toFile(join(work, `cat-${kind}.png`))
-  writeFileSync(
-    join(work, `cat-${kind}.bin`),
-    pack(write({ points: whole, origin: low, step, near: sheets[0], far: sheets[1], views: tiles.map((t) => t.view), size })),
+const cat = source(web),
+  { bones, eye } = cat.skeleton,
+  frame = reduce(bones),
+  shape = await body(cat, frame.to),
+  { clips, poses } = motions(cat, frame),
+  data = pack(
+    write({
+      ...shape,
+      bones: frame.list,
+      eye: { at: eye.c, radius: +eye.r.toFixed(6), limbus: +eye.limbus.toFixed(4), axes: [eye.side, eye.up, eye.axis] },
+      whiskers: whiskers(cat),
+      clips,
+      poses,
+    }),
   )
-}
+console.log(`骨 ${frame.list.length} 動き ${clips.map((c) => `${c.name} ${c.frames}×${c.turns.length}`).join('、')}`)
+writeFileSync(join(work, 'cat.bin'), data)
+
+const { colors, grain } = await paint(cat, await import(pathToFileURL(join(web, 'src/cat/CatConfig.ts')).href)),
+  save = (name, data, size, channels) =>
+    sharp(data, { raw: { width: size, height: size, channels } })
+      .png()
+      .toFile(join(work, `${name}.png`))
+await Promise.all(Object.entries(colors).map(([name, data]) => save(`cat-${name}`, data, SIZE, 3)))
+await save('cat', grain, FINE, 1)
+// 絵のうち、形が使う所
+const at = (v) => [3, 4].map((k) => ((shape.points[v * 5 + k] / UV_STEPS) * SIZE).toFixed(2)).join(),
+  outline = Array.from(
+    { length: shape.near.length / 3 },
+    (_, f) => `M${at(shape.near[f * 3])}L${at(shape.near[f * 3 + 1])} ${at(shape.near[f * 3 + 2])}Z`,
+  )
+await sharp(
+  Buffer.from(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${SIZE}" height="${SIZE}"><rect width="100%" height="100%"/><path d="${outline.join('')}" fill="#fff" stroke="#fff"/></svg>`,
+  ),
+  { unlimited: true },
+)
+  .flatten()
+  .greyscale()
+  .png()
+  .toFile(join(work, 'used.png'))
 execFileSync(
   'uv',
   [
@@ -51,7 +72,7 @@ execFileSync(
     '--with',
     'zopfli',
     'pipeline/cats/squeeze.py',
-    ...Object.keys(KINDS),
+    ...Object.keys(colors),
   ],
   { cwd: root, stdio: 'inherit' },
 )

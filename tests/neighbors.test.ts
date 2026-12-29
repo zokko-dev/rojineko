@@ -85,7 +85,7 @@ describe('町の猫', () => {
   })
 
   it('三毛はどちらの道でも塀から室外機、二階の瓦屋根へ跳び、棟を越えて隣家へ渡る', () => {
-    const cat = new Neighbors(town).cats.find((c) => c.coat === 'Calico')!
+    const cat = new Neighbors(town).cats.find((c) => c.coat === 'mike')!
     const units = [new Vector3(14.2, 3.51, 27.62), new Vector3(-19.78, 3.45, 17.1)]
     for (const [i, route] of cat.routes.entries()) {
       const landings = route.filter((leg) => leg.flight).map(({ path }) => path.getPoint(1))
@@ -295,8 +295,30 @@ describe('町の猫', () => {
     for (let i = 0; i < 60; i++) group.update(dt, behind(cat), 7)
     expect(cat.motion).toBe('Sit')
     for (let i = 0; i < 180; i++) group.update(dt, behind(cat, 0.25), 7)
+    // その場で立ち上がり、それから歩く
+    expect(cat.motion).toBe('Rise')
+    const seat = cat.pos.clone()
+    for (let i = 0; i < 20; i++) group.update(dt, behind(cat, 0.25), 7)
+    expect(cat.pos).toEqual(seat)
+    for (let i = 0; i < 40; i++) group.update(dt, behind(cat, 0.25), 7)
     expect(cat.motion).toBe('Walk')
     expect(cat.state).toBe('walk')
+    expect(cat.pos.distanceTo(seat)).toBeGreaterThan(0.05)
+  })
+
+  it('立ち上がる途中でも、誘えばすぐに走り出す', () => {
+    const group = new Neighbors(town),
+      cat = group.cats[0]
+    tap(group, cat)
+    for (let i = 0; i < 35; i++) group.update(dt, behind(cat), 7)
+    tap(group, cat)
+    for (let i = 0; i < 240; i++) group.update(dt, behind(cat, 0.25), 7)
+    expect(cat.motion).toBe('Rise')
+    const seat = cat.pos.clone()
+    expect(tap(group, cat)).toBe(true)
+    for (let i = 0; i < 12; i++) group.update(dt, behind(cat), 7)
+    expect(cat.state).toBe('run')
+    expect(cat.pos.distanceTo(seat)).toBeGreaterThan(0.3)
   })
 
   it('跳んでいるときに捕まれば、空中で止まらず塀の上で休む', () => {

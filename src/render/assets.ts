@@ -217,6 +217,10 @@ export class Assets {
         : await Promise.all(['n', 'm'].map((k) => this.tiled([`tex/${name}_${k}.avif`], ([grey]) => this.blocks.grey(grey))))
     return { dent, mask }
   }
+  /** 灰色の絵 1 枚。ほかの絵に重ねる、細かい濃淡に使う。 */
+  shade(name: string): Promise<THREE.Texture> {
+    return this.tiled([`tex/${name}_g.avif`], ([grey]) => this.blocks.grey(grey))
+  }
   /** 起動時に組み立てる材質（計算だけで作る物、写真の一部から作る物、色と凹凸だけが届く物）の、色・凹凸・陰。写真を丸ごと配る材質では undefined。 */
   private build(name: string): Promise<THREE.Texture[]> | undefined {
     const made = madeOf(name),
