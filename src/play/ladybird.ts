@@ -305,9 +305,11 @@ export class Ladybirds {
       room = this.list.length
     for (const k of ['position', 'normal', 'mark']) g.setAttribute(k, shape.getAttribute(k))
     g.setIndex(shape.getIndex())
-    // foot と lean は、いる葉の値。free は飛んでいる位置と度合い、way は葉の上の位置・向き・翅の開き、move は 1 コマで動いた量
+    // foot と lean は、いる葉の値。free は飛んでいる位置と度合い、way は葉の上の位置・向き・翅の開き、drift は 1 コマで動いた量
     this.data = new THREE.InstancedInterleavedBuffer(new Float32Array(Math.max(1, room) * SLOT), SLOT).setUsage(THREE.DynamicDrawUsage)
-    ;['foot', 'lean', 'free', 'way', 'move'].forEach((k, i) => g.setAttribute(k, new THREE.InterleavedBufferAttribute(this.data, 4, i * 4)))
+    ;['foot', 'lean', 'free', 'way', 'drift'].forEach((k, i) =>
+      g.setAttribute(k, new THREE.InterleavedBufferAttribute(this.data, 4, i * 4)),
+    )
     this.was = this.list.map((b) => b.pos.clone())
     g.instanceCount = room
     const free = attribute('free', 'vec4'),
@@ -371,7 +373,7 @@ export class Ladybirds {
         }),
       )
     const now = centre.add(frame(local))
-    skin.positionNode = S.place(now, now.sub(attribute('move', 'vec4').xyz.mul(free.w)))
+    skin.positionNode = S.place(now, now.sub(attribute('drift', 'vec4').xyz.mul(free.w)))
     this.bugs = new THREE.Mesh(g, skin)
     this.bugs.frustumCulled = false
     this.bugs.renderOrder = 6
