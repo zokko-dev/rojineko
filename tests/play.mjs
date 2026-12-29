@@ -171,9 +171,23 @@ ok('2 で中心の点を消せる', !m.on)
 await p.keyboard.press('Digit2')
 await p.keyboard.press('KeyV')
 await p.waitForTimeout(900)
-await p.screenshot({ path: `${out}/collar.png` })
-ok('V で首輪カメラに切り替わる', await p.evaluate(() => window.__cat.ui.options.collar))
+await p.screenshot({ path: `${out}/behind.png` })
+ok(
+  'V で後ろからの視点になり、自分の猫が写る',
+  await p.evaluate(() => {
+    const { ui, follow, self, paws } = window.__cat
+    return ui.options.view === 'behind' && follow.k > 0.9 && self.figure.root.visible && !paws.group.visible
+  }),
+)
 await p.keyboard.press('KeyV')
+await p.waitForTimeout(900)
+await p.screenshot({ path: `${out}/collar.png` })
+ok(
+  'もう一度 V で首輪カメラに切り替わる',
+  await p.evaluate(() => window.__cat.ui.options.view === 'collar' && window.__cat.paws.group.visible),
+)
+await p.keyboard.press('KeyV')
+ok('さらに V で猫の目に戻る', await p.evaluate(() => window.__cat.ui.options.view === 'eye'))
 ok('音が動いている', await p.evaluate(() => window.__cat.sound.state() === 'running'))
 await p.evaluate(() => document.exitPointerLock())
 await p.waitForTimeout(500)

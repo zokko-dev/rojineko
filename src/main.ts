@@ -12,6 +12,7 @@ import { Play } from './play/play'
 import { Press } from './play/press'
 import { Assets } from './render/assets'
 import { Eyes, FOV } from './render/eyes'
+import { Follow } from './render/follow'
 import { Marker } from './render/marker'
 import { Paws } from './render/paws'
 import { Pupil } from './render/pupil'
@@ -20,6 +21,9 @@ import { View } from './render/view'
 import { webgpu } from './render/webgpu'
 import { loadTown } from './render/world'
 import { MiniMap } from './map'
+import { loadKit } from './stray/kit'
+import { isCoat } from './stray/looks'
+import { Self } from './stray/self'
 import { Ui } from './ui'
 
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!
@@ -55,14 +59,23 @@ async function boot(ui: Ui): Promise<void> {
     paws = new Paws(town.shading, cat, pelts, coatOf(ui.options.coat)),
     marker = new Marker()
   town.scene.add(paws.group, paws.whiskers, marker.mesh)
-  const play = await Play.load(assets, town, col, plumage)
+  // 町の猫と、後ろから見た自分の猫。読めなければ、どちらもいない町で始める
+  const kit = loadKit(assets, town.shading).catch((e: unknown) => {
+      console.warn('猫の体を読み込めませんでした', e)
+      return null
+    }),
+    [play, self] = await Promise.all([Play.load(assets, town, col, plumage, kit), kit.then((k) => k && Self.load(k, col))])
+  if (self) town.scene.add(self.figure.root)
   const view = new View(renderer, town.scene, camera, town)
   cat.place(0.25, 0.3, 3.2, 0.12)
   cat.pitch = 0.02
   const quality = new Quality(renderer, camera, query.get('dpr')),
     eyes = new Eyes(camera, cat),
+    follow = new Follow(camera, cat, col),
     map = new MiniMap(info.limit)
 
+  /** 猫の目の位置と向き。後ろからの視点では、カメラと別になる。 */
+  const face = { at: new THREE.Vector3(), turn: new THREE.Quaternion() }
   const controls = new Controls(canvas, (on) => ui.playing(on)),
     sound = new Sound()
   void sound.load().catch((e: unknown) => console.warn('音なしで続けます', e))
@@ -76,13 +89,13 @@ async function boot(ui: Ui): Promise<void> {
       const act = press.update(dt, held && cat.mode !== 'gather')
       if (act === 'raise') paws.raise()
       else if (act === 'strike') {
-        if (play.bite(cat, camera.position, cat.look(look))) paws.lower()
+        if (play.bite(cat, face.at, cat.look(look))) paws.lower()
         else {
           const hit = paws.strike(look)
           if (hit) play.swipe(hit.from, look, hit.delay)
         }
       } else if (act === 'press') {
-        play.reachOut(cat, camera.position, cat.look(look))
+        play.reachOut(cat, face.at, cat.look(look))
         paws.lower()
       } else if (act === 'leave') play.letGo()
       paws.touch = play.touch
@@ -92,11 +105,17 @@ async function boot(ui: Ui): Promise<void> {
   paws.give = (at) => play.give(at)
   controls.onMeow = () => sound.meow()
   controls.onToggle = (id) => ui.toggle(id)
+  controls.onView = () => ui.turnView()
 
+  const wear = (id: string) => {
+    if (self && isCoat(id)) void self.wear(id).catch((e: unknown) => console.error(e))
+  }
   ui.cats(COATS, (id) => {
     ui.setCoat(id)
     paws.setCoat(coatOf(id))
+    wear(id)
   })
+  wear(ui.options.coat)
 
   const prev = cat.pos.clone(),
     body = cat.pos.clone(),
@@ -119,6 +138,8 @@ async function boot(ui: Ui): Promise<void> {
     town,
     pupil,
     paws,
+    self,
+    follow,
     controls,
     ms: 0,
     frames: 0,
@@ -171,7 +192,10 @@ async function boot(ui: Ui): Promise<void> {
     cat.events.length = 0
 
     // ---------------------------------------------------------------- 目の位置
-    eyes.update(raw, clock, body, turn, inp.sneak, ui.options, play.scratch.wall?.point ?? play.chimes.point)
+    const { shake, view: from } = ui.options
+    eyes.update(raw, clock, body, turn, inp.sneak, { shake, collar: from === 'collar' }, play.scratch.wall?.point ?? play.chimes.point)
+    const stand = body.clone().setY(eyes.y)
+    follow.update(raw, from === 'behind' && self !== null, stand)
     if (dbg.free) {
       camera.position.fromArray(dbg.free.p)
       camera.up.set(0, 1, 0)
@@ -184,11 +208,19 @@ async function boot(ui: Ui): Promise<void> {
 
     if (active) usePaw(dt, controls.paw)
     focus = approach(focus, active && cat.goal ? 1 : 0, 5, raw)
-    paws.update(raw, body.clone().setY(eyes.y), camera, clock, focus)
-    play.update(dt, cat, camera)
+    paws.update(raw, stand, camera, clock, focus)
+    paws.group.visible = !follow.on
+    face.at.copy(camera.position)
+    face.turn.copy(camera.quaternion)
+    if (self && follow.on) {
+      self.update(raw, cat, stand, paws.hands, play.drowsy)
+      self.cast(town.shading)
+      self.eye(face.at, face.turn)
+    } else self?.hide()
+    play.update(dt, cat, camera, face)
     map.update(body.x, body.z, cat.yaw)
     marker.update(raw, active && ui.options.hint ? cat.goal : null, cat.pos)
-    paws.whiskers.visible = !dbg.free
+    paws.whiskers.visible = !dbg.free && !follow.on
 
     // ---------------------------------------------------------------- 光と画面
     clock += raw
@@ -199,8 +231,9 @@ async function boot(ui: Ui): Promise<void> {
     view.rush.value = eyes.rush
     view.blur.value = (ui.options.shake ? 0.36 : 0.16) * Math.min(1, 0.0167 / Math.max(raw, 0.004))
     lid = dbg.free ? 0 : lid * Math.exp(-raw * 2.4)
-    view.lid.value = Math.max(lid < 0.004 ? 0 : lid, dbg.free ? 0 : play.lid)
-    view.glow.value = play.glow
+    // うとうとしてまぶたが下りるのは、猫の目で見ているときだけ
+    view.lid.value = Math.max(lid < 0.004 ? 0 : lid, dbg.free ? 0 : play.lid * (1 - follow.k))
+    view.glow.value = play.glow * (1 - follow.k)
     view.render()
 
     quality.update(frames, ms)
@@ -210,7 +243,7 @@ async function boot(ui: Ui): Promise<void> {
   dbg.tick = tick
   // 最初の数枚は、画面のプログラムの組み立てで時間がかかる。読み込みの絵の裏で済ませておく
   ui.progress(0.9)
-  eyes.update(STEP, 0, cat.pos, 0, false, ui.options)
+  eyes.update(STEP, 0, cat.pos, 0, false, { shake: ui.options.shake, collar: ui.options.view === 'collar' })
   camera.updateProjectionMatrix()
   camera.updateMatrixWorld()
   await view.prepare()

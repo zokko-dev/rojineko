@@ -36,7 +36,8 @@ const cat = source(web),
 console.log(`骨 ${frame.list.length} 動き ${clips.map((c) => `${c.name} ${c.frames}×${c.turns.length}`).join('、')}`)
 writeFileSync(join(work, 'cat.bin'), data)
 
-const { colors, grain } = await paint(cat, await import(pathToFileURL(join(web, 'src/cat/CatConfig.ts')).href)),
+const config = await import(pathToFileURL(join(web, 'src/cat/CatConfig.ts')).href),
+  { colors, grain } = await paint(cat, config),
   save = (name, data, size, channels) =>
     sharp(data, { raw: { width: size, height: size, channels } })
       .png()

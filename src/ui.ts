@@ -2,12 +2,15 @@ import type { Coat } from './cat/coats'
 import { read } from './core/files'
 import { LANGS, Trouble, at, lang, onLang, pickLang, setLang, t } from './i18n'
 
+/** 視点。猫の目・後ろから・首輪のカメラ。並びは、キーで切り替える順。 */
+export const VIEWS = ['eye', 'behind', 'collar'] as const
+export type ViewId = (typeof VIEWS)[number]
 export interface Options {
   sensitivity: number
   volume: number
   shake: boolean
   hint: boolean
-  collar: boolean
+  view: ViewId
   dot: boolean
   /** 右上の小さい地図。 */
   map: boolean
@@ -15,7 +18,7 @@ export interface Options {
   /** 選んだ言語。空なら、ブラウザーの言語に合わせる。 */ lang: string
 }
 /** 遊んでいる最中に、キーで切り替えられる設定。 */
-export type Toggle = 'shake' | 'collar' | 'dot' | 'map'
+export type Toggle = 'shake' | 'dot' | 'map'
 const KEY = 'roji-neko'
 /** 床の足あと: 写真の中の位置（%）、大きさ（幅の %）、向き（度）。手前の左から座布団へ、奥ほど小さい。 */
 const PRINTS = Array.from({ length: 14 }, (_, i) => {
@@ -44,7 +47,7 @@ export class Ui {
     volume: 0.8,
     shake: false,
     hint: true,
-    collar: false,
+    view: 'eye',
     dot: true,
     map: true,
     coat: 'kijishiro',
@@ -61,7 +64,10 @@ export class Ui {
 
   constructor() {
     try {
-      Object.assign(this.options, JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Options>)
+      const { collar, ...kept } = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Options> & { collar?: boolean }
+      Object.assign(this.options, kept)
+      // 前の版では、首輪のカメラだけを入り切りしていた
+      if (collar && !kept.view) this.options.view = 'collar'
     } catch {
       /* 壊れた設定は使わない */
     }
@@ -85,9 +91,15 @@ export class Ui {
     bind('volume')
     flag('shake')
     flag('hint')
-    flag('collar')
     flag('dot')
     flag('map')
+    if (!VIEWS.includes(this.options.view)) this.options.view = 'eye'
+    const camera = $<HTMLSelectElement>('#camera')
+    camera.value = this.options.view
+    camera.addEventListener('change', () => {
+      this.options.view = camera.value as ViewId
+      this.save()
+    })
     const pick = $<HTMLSelectElement>('#lang')
     pick.replaceChildren(
       ...LANGS.map((l) => {
@@ -155,6 +167,12 @@ export class Ui {
   toggle(id: Toggle): void {
     this.options[id] = !this.options[id]
     box(id).checked = this.options[id]
+    this.save()
+  }
+  /** 次の視点へ切り替える。 */
+  turnView(): void {
+    this.options.view = VIEWS[(VIEWS.indexOf(this.options.view) + 1) % VIEWS.length]
+    $<HTMLSelectElement>('#camera').value = this.options.view
     this.save()
   }
   setCoat(id: string): void {

@@ -398,6 +398,8 @@ export class Shading {
     bias?: number
     reflect?: N
     own?: boolean
+    /** 影を落とす側に数える、猫の体の数（sunVisible の caps）。省くと、own なら胴と頭だけ、ほかは全部。 */
+    caps?: number
     lift?: number
     /** くぼみの壁などが、直射日光をさえぎる分（1 で日なた、0 で日かげ）。 */
     sun?: N
@@ -446,7 +448,7 @@ export class Shading {
           o.sunAt ?? p,
           back ? g.mul(select(gdl.greaterThan(0), 1, -1)) : g,
           o.bias ?? 1,
-          o.own ? BODY_CAPSULES : CAPSULES,
+          o.caps ?? (o.own ? BODY_CAPSULES : CAPSULES),
         )
           .mul(o.sun ?? 1)
           .toVar()

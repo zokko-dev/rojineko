@@ -1,12 +1,12 @@
 // 動きを連続コマで撮る。時間を 1/60 秒ずつ正確に進めるので、実時間の速さに左右されない。
-// node tests/strip.mjs 出力.jpg x,y,z,向き(度),見上げ(度) "0:w 0.5:ws 1.2:wsj 1.3:ws" 秒数 [コマ間隔(秒)] [collar]
+// node tests/strip.mjs 出力.jpg x,y,z,向き(度),見上げ(度) "0:w 0.5:ws 1.2:wsj 1.3:ws" 秒数 [コマ間隔(秒)] [collar か behind]
 //   操作: w 前 / s 全力 / a d 左右 / c 低く / j 跳ぶ / e はたく / . なし。  "1.0:w@30,-10" のように @向き,見上げ を足すと視線を動かす
 import { open } from './browser.mjs'
 import { writeFileSync } from 'node:fs'
 const [out, at, script, sec, every = '0.1', mode] = process.argv.slice(2)
 const { b, p, log } = await open({ width: 640, height: 360, dpr: 1 })
 const r = await p.evaluate(
-  async ({ at, script, sec, every, collar }) => {
+  async ({ at, script, sec, every, view }) => {
     const g = window.__cat,
       [x, y, z, yaw, pitch] = at.split(',').map(Number),
       D = Math.PI / 180
@@ -19,7 +19,7 @@ const r = await p.evaluate(
     g.cat.place(x, z, -y, -yaw * D)
     g.cat.pitch = pitch * D
     g.run = true
-    if (g.ui) g.ui.options.collar = collar
+    if (g.ui) g.ui.options.view = view
     let clock = performance.now()
     g.clock = clock
     const frames = [],
@@ -77,7 +77,7 @@ const r = await p.evaluate(
     })
     return s.toDataURL('image/jpeg', 0.88)
   },
-  { at, script, sec: +sec, every: +every, collar: mode === 'collar' },
+  { at, script, sec: +sec, every: +every, view: mode ?? 'eye' },
 )
 writeFileSync(out, Buffer.from(r.split(',')[1], 'base64'))
 if (log.length) console.log([...new Set(log)].join('\n'))

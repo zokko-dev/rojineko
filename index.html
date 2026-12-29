@@ -102,7 +102,7 @@
         <dt>E</dt>
         <dd data-t="do.meow">Meow</dd>
         <dt>V</dt>
-        <dd data-t="do.collar">Switch to the collar camera</dd>
+        <dd data-t="do.view">Switch the view (cat’s eyes, from behind, collar camera)</dd>
         <dt>1</dt>
         <dd data-t="do.shake">Screen shake on / off</dd>
         <dt>2</dt>
@@ -126,7 +126,14 @@
           ></label
         >
         <label><input id="map-on" type="checkbox" /><span data-t="set.map">Show a small map in the top right</span></label>
-        <label><input id="collar" type="checkbox" /><span data-t="set.collar">See from a camera on the collar</span></label>
+        <label
+          ><span data-t="set.view">View</span
+          ><select id="camera">
+            <option value="eye" data-t="view.eye">Cat’s eyes</option>
+            <option value="behind" data-t="view.behind">From behind</option>
+            <option value="collar" data-t="view.collar">Collar camera</option>
+          </select></label
+        >
         <label><input id="hint" type="checkbox" /><span data-t="set.hint">Mark the spots you can leap to</span></label>
       </fieldset>
     </main>

@@ -100,6 +100,8 @@ export class Paws {
   private armed = false
   /** 長押しで伸ばした前足の、足の裏の位置と向き。伸ばしていなければ null。 */
   touch: Touch | null = null
+  /** はたく・添える・爪をとぐときの、手首の位置と、その度合い（0〜1）。左、右の順。後ろから見た体（stray/self.ts）が使う。 */
+  readonly hands = [0, 1].map(() => ({ at: new THREE.Vector3(), k: 0 }))
   private readonly palm = new THREE.Vector3()
   private readonly rightPalm = new THREE.Vector3()
   private paired = false
@@ -736,6 +738,8 @@ export class Paws {
         quat = wall
         clinging = true
       }
+      const hand = this.hands[i]
+      hand.k = 0
       if (this.hit < 1 && i === this.hitLeg) {
         // 引いて構え、すばやく伸ばして内へ払い、力を抜いて戻す
         const h = this.hit,
@@ -765,6 +769,7 @@ export class Paws {
         onFloor = false
         clinging = true
         loose = 0.35
+        hand.k = a * (1 - ease((h - 0.62) / 0.38))
       }
       if (this.soft > 0 && (this.paired || i === this.hitLeg)) {
         // 物に添えるときも爪とぎのときも、足の裏を前へ向ける。
@@ -784,6 +789,7 @@ export class Paws {
         curl = lerp(curl, this.paired ? 0.28 : 0.1, k)
         if (!this.paired) up = Math.max(up, lifted * k)
         load = 0.25 * k
+        hand.k = Math.max(hand.k, k)
         onFloor = false
         clinging = true
         loose = 0.3
@@ -793,6 +799,7 @@ export class Paws {
       if (first) {
         leg.wrist.copy(want)
       } else leg.wrist.lerp(want, 1 - Math.exp(-dt * (onFloor || clinging ? 90 : mode === 'ground' ? lerp(48, 170, run) : 24)))
+      hand.at.copy(leg.wrist)
       const vel = leg.wrist.clone().sub(prev).divideScalar(Math.max(dt, 1e-3)),
         flop = THREE.MathUtils.clamp(-vel.dot(U) * 0.1, -0.35, 0.35) * loose
       const P = leg.pitch.to(pitch + flop, lerp(75, 30, loose), lerp(1, 0.52, loose), dt),

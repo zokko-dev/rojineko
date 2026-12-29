@@ -70,8 +70,9 @@ describe('キーの割り当て', () => {
       done: string[] = []
     c.onMeow = () => done.push('meow')
     c.onToggle = (id) => done.push(id)
+    c.onView = () => done.push('view')
     for (const code of ['KeyE', 'KeyV', 'Digit1', 'Digit2', 'Tab']) send('keydown', { code })
-    expect(done).toEqual(['meow', 'collar', 'shake', 'dot', 'map'])
+    expect(done).toEqual(['meow', 'view', 'shake', 'dot', 'map'])
     expect(c.poll(0).sneak).toBe(false)
     send('keydown', { code: 'KeyC' })
     expect(c.poll(0).sneak).toBe(true)

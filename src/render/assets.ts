@@ -192,13 +192,13 @@ export class Assets {
     return path.endsWith('.gz') ? unpack(b) : b
   }
 
-  /** 材質の絵を、町の形を待たずに用意し始める。計算だけで作る材質も、tex/ の絵も、どれも町のどこかで使う。 */
+  /** 材質の絵を、町の形を待たずに用意し始める。計算だけで作る材質も、tex/ の絵も、どれも町のどこかで使う。猫の毛色の絵だけは、使う色を後で選ぶ。 */
   warm(): void {
     // 失敗は、その絵を使う所へ伝わる
     for (const name of NAMES) this.color(name).catch(() => {})
     for (const path of files()) {
       const [, name, kind] = /^tex\/(.+)_([cn])\.avif$/.exec(path) ?? []
-      if (name) (kind === 'c' ? this.color(name) : this.relief(name)).catch(() => {})
+      if (name && !name.startsWith('cat-')) (kind === 'c' ? this.color(name) : this.relief(name)).catch(() => {})
     }
   }
 

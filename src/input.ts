@@ -2,7 +2,7 @@ import type { Input } from './core/cat'
 import type { Toggle } from './ui'
 
 /** 設定を切り替えるキー。 */
-const TOGGLES: Record<string, Toggle | undefined> = { KeyV: 'collar', Digit1: 'shake', Digit2: 'dot', Tab: 'map' }
+const TOGGLES: Record<string, Toggle | undefined> = { Digit1: 'shake', Digit2: 'dot', Tab: 'map' }
 
 /** クリックを、少なくともこの間（秒）は押していることにする。トラックパッドの軽いタップは 1 コマより短く、そのままでは跳ばないことがある。 */
 const CLICK = 0.05
@@ -30,12 +30,15 @@ export class Controls {
   script: (Partial<Input> & { paw?: boolean }) | null = null
   onMeow: () => void = () => {}
   onToggle: (id: Toggle) => void = () => {}
+  /** 視点を切り替える。V、ゲームパッドは Y。 */
+  onView: () => void = () => {}
   /** 前足のボタンを押しているか。スペース、ゲームパッドは X。 */
   paw = false
   /** 1 コマの間に押して離されても、取りこぼさないための印。 */
   private tapped = false
   private readonly keys = new Set<string>()
   private mouseJump = false
+  private padView = false
   /** 直前のクリックの、残りの時間（秒）。 */
   private click = 0
   /** 直前に届いたマウスの動きの大きさと、前のコマで読んだ時刻（ms）。 */
@@ -93,6 +96,7 @@ export class Controls {
     const flag = TOGGLES[e.code]
     if (flag) this.onToggle(flag)
     if (e.code === 'KeyE') this.onMeow()
+    if (e.code === 'KeyV') this.onView()
     if (e.code === 'Space') this.tap()
   }
 
@@ -136,6 +140,8 @@ export class Controls {
       s.jump ||= pad.buttons[0].pressed
       s.sneak ||= pad.buttons[1].pressed
       this.paw ||= pad.buttons[2].pressed
+      if (pad.buttons[3].pressed && !this.padView) this.onView()
+      this.padView = pad.buttons[3].pressed
     }
     if (this.script) {
       const { paw: _, ...move } = this.script

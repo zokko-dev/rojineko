@@ -63,6 +63,7 @@ export class Cat {
   readonly vel = new Vector3()
   yaw = 0
   pitch = 0
+  aimed: Vector3 | null = null
   grounded = true
   readonly groundNormal = new Vector3(0, 1, 0)
   groundTag: Tag = 'asphalt'
@@ -137,6 +138,10 @@ export class Cat {
   get goal(): Leap | null {
     return this.aim && Math.abs(this.aim.target.y - this.pos.y) > 0.32 ? this.aim : null
   }
+  /** よじ登って着く所。mode が haul の間だけ意味がある。 */
+  get ledgeTop(): Vector3 {
+    return this.to
+  }
   get limits(): LeapLimits {
     // 見ている向きの速さだけが、助走として効く
     const along = -this.vel.x * Math.sin(this.yaw) - this.vel.z * Math.cos(this.yaw)
@@ -145,7 +150,9 @@ export class Cat {
   eye(out: Vector3): Vector3 {
     return out.set(this.pos.x, this.pos.y + EYE, this.pos.z)
   }
+  /** 見ている向き。後ろからの視点では、画面の真ん中に見えている所への向き（aimed）。 */
   look(out: Vector3): Vector3 {
+    if (this.aimed) return out.copy(this.aimed)
     const c = Math.cos(this.pitch)
     return out.set(-Math.sin(this.yaw) * c, Math.sin(this.pitch), -Math.cos(this.yaw) * c)
   }

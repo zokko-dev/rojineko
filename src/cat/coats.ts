@@ -22,13 +22,10 @@ export const COATS: Coat[] = [
   { id: 'chatora', pad: PINK, whisker: SNOW },
   { id: 'sabashiro', pad: PINK, whisker: SNOW },
   { id: 'mike', pad: PINK, whisker: SNOW },
-  { id: 'sabi', pad: [0.085, 0.045, 0.04], whisker: [0.62, 0.58, 0.54] },
   { id: 'kuro', pad: [0.026, 0.02, 0.019], whisker: [0.4, 0.38, 0.36] },
   { id: 'shiro', pad: [0.7, 0.36, 0.33], whisker: SNOW },
   { id: 'hachiware', pad: PINK, whisker: SNOW },
   { id: 'haiiro', pad: [0.15, 0.105, 0.11], whisker: [0.8, 0.8, 0.82] },
-  { id: 'point', pad: [0.07, 0.038, 0.033], whisker: [0.82, 0.79, 0.74] },
-  { id: 'choumou', pad: PINK, whisker: SNOW },
 ]
 export const coatOf = (id: string | null | undefined): Coat => COATS.find((c) => c.id === id) ?? COATS[0]
 

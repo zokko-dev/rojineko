@@ -28,18 +28,23 @@ const above = (bones, kept, i) => {
 
 /**
  * 使う動き。take は、元の動きの名前と、使う範囲（フレーム。省くと全部）、every は何フレームおきに使うか。
+ * path を付けた動きは、体の進む道（高さと前後、m）も書く。
  * Leap は、走りながら跳び越える動きのうち、後ろ足が離れてから前足が着くまで。進む道は町の側が決めるので、放物線の分は引いておく。
  * arc は放物線の高さ（m）。踏み切った直後と着く直前は、足先が道より下へ潜らない所までしか引かない。
  */
 const CLIPS = [
-  { name: 'Idle', take: 'Idle', to: 36, every: 3 },
+  { name: 'Idle', take: 'Idle', every: 3 },
   { name: 'Walk', take: 'Walk', every: 2 },
+  { name: 'Trot', take: 'Trot', every: 2 },
   { name: 'Run', take: 'Run', every: 1 },
   { name: 'Sprint', take: 'Sprint', every: 1 },
   { name: 'SitDown', take: 'Sit_Down', every: 1 },
   { name: 'Sit', take: 'Sit', every: 3 },
   { name: 'Rise', take: 'Sit_Up', every: 1 },
   { name: 'Leap', take: 'Run_Jump', from: 13, to: 26, every: 1, arc: 0.21 },
+  { name: 'Haul', take: 'Ledge_PullUp', every: 3, path: true },
+  { name: 'Climb', take: 'Climb_Up', every: 2 },
+  { name: 'Loaf', take: 'Loaf', every: 5 },
 ]
 /** これより動かない骨は、書かない（四元数の成分と m）。 */
 const STILL = 0.002,
@@ -55,12 +60,13 @@ export function motions(cat, { kept, list }) {
     p = bones.map(() => new Vector3()),
     turn = new Quaternion(),
     from = new Vector3()
-  const all = CLIPS.map(({ name, take, from: first = 0, to, every, arc = 0 }) => {
+  const all = CLIPS.map(({ name, take, from: first = 0, to, every, arc = 0, path }) => {
     const c = cat.clip(take),
       last = to ?? c.frames - 1,
       steps = Math.max(1, Math.round((last - first) / every)),
       picks = Array.from({ length: steps + 1 }, (_, i) => Math.round(first + ((last - first) * i) / steps)),
-      seconds = Math.min(last / c.fps, c.last) - first / c.fps
+      seconds = Math.min(last / c.fps, c.last) - first / c.fps,
+      root = c.moving.indexOf(bones.findIndex((b) => b.parent < 0)) * 3
     const rows = picks.map((f, row) => {
       const u = row / steps
       bones.forEach((b, i) => {
@@ -99,7 +105,14 @@ export function motions(cat, { kept, list }) {
       turns = list.flatMap((_, k) => (off('spin', k, STILL, [0, 0, 0]) ? [k] : [])),
       shifts = list.flatMap((_, k) => (off('shift', k, FIXED, rest[k]) ? [k] : []))
     return {
-      clip: { name, seconds: +seconds.toFixed(4), frames: rows.length, turns, shifts },
+      clip: {
+        name,
+        seconds: +seconds.toFixed(4),
+        frames: rows.length,
+        turns,
+        shifts,
+        ...(path && { path: picks.map((f) => [1, 2].map((k) => +c.shifts[f * c.wide + root + k].toFixed(3))) }),
+      },
       pose: {
         turns: Float32Array.from(rows.flatMap((r) => turns.flatMap((k) => r[k].spin))),
         shifts: Float32Array.from(rows.flatMap((r) => shifts.flatMap((k) => r[k].shift))),

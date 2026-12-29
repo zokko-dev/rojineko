@@ -31,6 +31,8 @@ export interface Clip {
   /** 回る骨と、親から見た位置が動く骨の番号。 */
   turns: number[]
   shifts: number[]
+  /** 体の進む道。フレームごとの、高さと前後（m）。町の側が道を決める動きには付かない。 */
+  path?: number[][]
 }
 interface Facts {
   /** 位置の始まりと刻み（m）。 */
@@ -195,7 +197,11 @@ export function write(shape: Shape): Section[] {
   }
   const near = sheet(nearFaces, false),
     far = sheet(farFaces, true),
-    sorted = (a: Uint8Array) => Uint8Array.from([...order.keys()].flatMap((v) => [...a.subarray(v * 4, v * 4 + 4)]))
+    sorted = (a: Uint8Array, wide: number): Section => ({
+      bytes: Uint8Array.from([...order.keys()].flatMap((v) => [...a.subarray(v * wide, v * wide + wide)])),
+      order: Order.ByteSteps,
+      width: wide,
+    })
   // 動きは、骨の値ごとに時間の順に並べ、前の 2 コマから見込んだ値とのずれを書く
   const moves: number[] = []
   poses.forEach((pose, i) => {
@@ -229,8 +235,8 @@ export function write(shape: Shape): Section[] {
     wide(moves, 2),
     plain(new Uint8Array(near.marks)),
     plain(new Uint8Array(far.marks)),
-    { bytes: sorted(joints), order: Order.ByteSteps, width: 4 },
-    { bytes: sorted(shares), order: Order.ByteSteps, width: 4 },
+    sorted(joints, 4),
+    sorted(shares, 4),
   ]
 }
 

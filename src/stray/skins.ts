@@ -1,4 +1,7 @@
-/** 町の猫の材質。町の日陰・照り返し・露出を、動く猫にも使う。材質は 1 つずつで、毛色と目の色は猫ごとに変わる。 */
+/**
+ * 猫の材質。町の日陰・照り返し・露出を、動く猫にも使う。材質は 1 つずつで、毛色と目の色は猫ごとに変わる。
+ * own は、後ろから見た自分の猫。自分の体から作った影の地図を読むと、体じゅうが影になるので、読まない。カメラが近づきすぎたときは、早めに透かす。
+ */
 import * as THREE from 'three/webgpu'
 import * as TSL from 'three/tsl'
 import type { N, Shading } from '../render/shading'
@@ -38,28 +41,38 @@ const {
 export interface Look {
   coat: THREE.Texture
   iris: THREE.Vector3[]
+  /** ひげの明るさ。 */
+  whisker: number
 }
-export const lookOf = (name: Coat, coat: THREE.Texture): Look => ({ coat, iris: LOOKS[name].iris.map((c) => new THREE.Vector3(...c)) })
-const own = ({ object }: { object: { userData: { look: Look } } }) => object.userData.look
+export const lookOf = (name: Coat, coat: THREE.Texture): Look => ({
+  coat,
+  iris: LOOKS[name].iris.map((c) => new THREE.Vector3(...c)),
+  whisker: LOOKS[name].whisker,
+})
+/** 影の計算に使う、自分の体の数。undefined なら、ふつうの物と同じ。 */
+const caps = (own: boolean) => (own ? 0 : undefined)
+/** 近づきすぎた所を透かす。 */
+const fade = (S: Shading, alpha: N, own: boolean): N => S.fadeNear(alpha, ...((own ? [0.24, 0.46] : [0.055, 0.16]) as [number, number]))
+const of = ({ object }: { object: { userData: { look: Look } } }) => object.userData.look
 
 /** 体。毛色の絵に、みんなで使う細かい毛筋を重ねる。blank は、描く前に入れておく絵で、どの毛色でもよい。 */
-export function fur(S: Shading, grain: THREE.Texture, blank: THREE.Texture): THREE.Material {
+export function fur(S: Shading, grain: THREE.Texture, blank: THREE.Texture, own: boolean): THREE.Material {
   const color = Fn(() => {
-      const photo = texture(blank).onObjectUpdate((o: Parameters<typeof own>[0]) => own(o).coat),
+      const photo = texture(blank).onObjectUpdate((o: Parameters<typeof of>[0]) => of(o).coat),
         albedo = photo.rgb.mul(texture(grain, uv()).x.mul(2)).toVar(),
         n = normalWorld.normalize()
-      return S.shade({ albedo, rough: float(0.85), normal: n, geo: n, bias: 1.2, translucency: albedo.mul(0.06) })
+      return S.shade({ albedo, rough: float(0.85), normal: n, geo: n, bias: 1.2, translucency: albedo.mul(0.06), own, caps: caps(own) })
     })(),
-    m = solid('neighbor', vec4(color, S.fadeNear(float(1), 0.055, 0.16)))
+    m = solid('neighbor', vec4(color, fade(S, float(1), own)))
   m.alphaTest = 0.5
   m.side = THREE.FrontSide
   return m
 }
 
 /** 目。黒目は大きく丸い。虹彩の筋は、中心からの向きで決まるむらを引き延ばした物。 */
-export function eye(S: Shading, limbus: number): THREE.Material {
+export function eye(S: Shading, limbus: number, own: boolean): THREE.Material {
   const at = varying(attribute('look', 'vec3')),
-    iris = [0, 1, 2].map((i) => uniform(new THREE.Vector3()).onObjectUpdate((o: Parameters<typeof own>[0]) => own(o).iris[i])),
+    iris = [0, 1, 2].map((i) => uniform(new THREE.Vector3()).onObjectUpdate((o: Parameters<typeof of>[0]) => of(o).iris[i])),
     color = Fn(() => {
       const e = at.xy.div(limbus).toVar(),
         r = length(e).toVar(),
@@ -83,9 +96,10 @@ export function eye(S: Shading, limbus: number): THREE.Material {
       const lid = smoothstep(limbus * 0.95, limbus * 0.1, at.y)
         .mul(0.72)
         .add(0.28)
-      return S.shade({ albedo: c.mul(lid), rough: float(0.09), normal: n, geo: n, bias: 2.5, reflect: lid.mul(1.4) })
+      return S.shade({ albedo: c.mul(lid), rough: float(0.09), normal: n, geo: n, bias: 2.5, reflect: lid.mul(1.4), own, caps: caps(own) })
     })(),
-    m = solid('neighbor eye', vec4(color, 1))
+    m = solid('neighbor eye', vec4(color, fade(S, float(1), own)))
+  m.alphaTest = 0.5
   m.side = THREE.FrontSide
   return m
 }
@@ -93,23 +107,24 @@ export function eye(S: Shading, limbus: number): THREE.Material {
 /** ひげの根もとの太さ（m）。 */
 const WHISKER = 0.00017
 /** ひげ。画素より細い所は 1 画素弱に太らせて、そのぶん薄く塗る。 */
-export function whisker(S: Shading): THREE.Material {
+export function whisker(S: Shading, own: boolean): THREE.Material {
   const m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false }),
     edge = attribute('edge', 'vec2'),
     to = modelWorldMatrixInverse.mul(vec4(cameraPosition, 1)).xyz.sub(positionLocal),
     pixel = length(to).mul(2).div(cameraProjectionMatrix.element(1).y.mul(screenSize.y)),
     thin = float(WHISKER).mul(edge.y.mul(0.8).oneMinus()),
     wide = max(thin, pixel.mul(0.7)),
-    p = positionWorld
+    p = positionWorld,
+    shine = uniform(0).onObjectUpdate((o: Parameters<typeof of>[0]) => of(o).whisker)
   m.name = 'neighbor whisker'
   m.positionNode = S.offset(normalize(cross(normalLocal, to)).mul(edge.x.mul(wide).mul(0.5)))
   m.colorNode = Fn(() => {
-    const light = S.probe(p, vec3(0, 1, 0)).add(S.sunE.mul(S.sunVisible(p, vec3(0, 1, 0), 1)).mul(0.16))
+    const light = S.probe(p, vec3(0, 1, 0)).add(S.sunE.mul(S.sunVisible(p, vec3(0, 1, 0), 1, caps(own))).mul(0.16))
     return vec4(
-      light.mul(0.55),
+      light.mul(shine),
       varying(thin.div(wide))
         .mul(varying(smoothstep(0, 0.1, edge.y)))
-        .mul(S.fadeNear(float(0.8), 0.055, 0.16)),
+        .mul(fade(S, float(0.8), own)),
     )
   })()
   return m

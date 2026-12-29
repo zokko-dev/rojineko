@@ -27,12 +27,30 @@ const silver = (palette) =>
     }),
   )
 
-/** 町の猫の毛色。値の意味は、cat-3d の CatConfig.ts の COATS と同じ。 */
+/** 0〜255 の色から、線形の色へ。 */
+const rgb = (...c) => c.map((v) => toLinear(v / 255))
+/** 縞の薄い、一色に近い毛。light・mid・dark は、毛先・地・縞の色。 */
+const plain = (light, mid, dark) => ({
+  root: light,
+  body: mid,
+  black: dark,
+  tip: mix3(mid, dark, 0.4),
+  tan: mid,
+  ochre: mid,
+  pale: light,
+  rust: mix3(mid, dark, 0.2),
+})
+
+/** 猫の毛色。名前は src/cat/coats.ts と同じ。町の猫も、この中から使う。値の意味は、cat-3d の CatConfig.ts の COATS と同じ。 */
 export const coats = (COATS, palette) => ({
   chatora: { ...COATS.chatora, vivid: 1.02 },
   kijishiro: COATS.kijishiro,
   sabashiro: { ...COATS.kijishiro, base: silver(palette) },
   mike: COATS.mike,
+  kuro: COATS.black,
+  shiro: COATS.white,
+  hachiware: COATS.hachiware,
+  haiiro: { ...COATS.black, base: plain(rgb(142, 146, 156), rgb(98, 103, 114), rgb(72, 76, 86)), stripe: 0.3, skin: [0.2, 0.19, 0.21] },
 })
 
 /** 毛の色。t は根もと 0 → 先 1、u は明るい帯のある毛（-1）かない毛（2）か。 */
@@ -98,10 +116,10 @@ export async function paint(cat, config) {
         const share = (1 - ss(0.08, 0.74, p.dark * coat.stripe) * 0.9) * (p.lite * 0.16 + 0.84),
           fur = mix3(hair(coat, cat.palette, p, 2, 0.62), hair(coat, cat.palette, p, -1, 0.69), share * 0.62),
           l = luma(fur)
-        // この町の強い日なたで白く飛ばないよう、毛の間に落ちる影のぶん暗くする。黒は、毛どうしで散った光のぶん、わずかに明るい
+        // この町の強い日なたで白く飛ばないよう、毛の間に落ちる影のぶん暗くする。黒は、とくに深く沈める
         color = mix3(
           color,
-          fur.map((v) => Math.max(0, mix(l, v, coat.vivid ?? 0.92)) * DIM + 0.003),
+          fur.map((v) => Math.max(0, mix(l, v, coat.vivid ?? 0.92)) * DIM * mix(0.5, 1, ss(0.005, 0.06, l)) + 0.002),
           hairy,
         )
       }

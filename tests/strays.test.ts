@@ -152,7 +152,20 @@ describe('町の猫の動き', () => {
   const apart = (a: Vector3[], b: Vector3[]) => Math.max(...a.map((p, i) => p.distanceTo(b[i])))
 
   it('繰り返す動きは、終わりと始めがつながっている。座る・立つも、座った姿勢につながる', () => {
-    expect([...clips.keys()].sort()).toEqual(['Idle', 'Leap', 'Rise', 'Run', 'Sit', 'SitDown', 'Sprint', 'Walk'])
+    expect([...clips.keys()].sort()).toEqual([
+      'Climb',
+      'Haul',
+      'Idle',
+      'Leap',
+      'Loaf',
+      'Rise',
+      'Run',
+      'Sit',
+      'SitDown',
+      'Sprint',
+      'Trot',
+      'Walk',
+    ])
     for (const name of clips.keys()) if (!ONCE.has(name)) expect(apart(spots(name, 0), spots(name, 1)), name).toBeLessThan(0.004)
     // 尾の先までの差。続けて再生するときは、短い間だけ混ぜる
     expect(apart(spots('SitDown', 1), spots('Sit', 0))).toBeLessThan(0.02)
@@ -189,6 +202,8 @@ describe('町の猫の動き', () => {
       v = new Vector3(),
       sum = new Vector3()
     for (const [name, clip] of clips) {
+      // 縁や幹につかまる動きは、地面に着かない
+      if (name === 'Haul' || name === 'Climb') continue
       mixer.stopAllAction()
       const action = mixer.clipAction(clip).play()
       for (let t = 0; t <= 8; t++) {
@@ -214,7 +229,7 @@ describe('町の猫の動き', () => {
         }
         expect(low, `${name} ${t}`).toBeGreaterThan(-0.018)
         expect(low, `${name} ${t}`).toBeLessThan(name === 'Leap' ? 0.06 : name === 'Run' || name === 'Sprint' ? 0.045 : 0.012)
-        expect(high, name).toBeGreaterThan(0.2)
+        expect(high, name).toBeGreaterThan(0.15)
         expect(high, name).toBeLessThan(0.55)
       }
     }

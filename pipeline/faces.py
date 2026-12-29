@@ -15,12 +15,10 @@ SRC = dict(
             chatora='chatora',
             sabashiro='sabashiro',
             mike='mike',
-            sabi='sabi',
             kuro='kuro',
             shiro='shiro',
             hachiware='hachiware',
             haiiro='hai',
-            point='point',
         ).items()
     },
 )
@@ -53,6 +51,3 @@ def save(i, a, m):
 
 for i, p in SRC.items():
     save(i, rd(p), M)
-# 長毛は輪郭が違ううえ、明るさが背景と近い。背景は青み、毛は赤みを帯びるので、色味の差で抜く
-a = rd(f'{S}/coat/choumou/face_front.png')
-save('choumou', a, np.maximum(M, matte(a[..., 0] - a[..., 2], 0.025, 0.075)))

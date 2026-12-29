@@ -21,7 +21,8 @@ There is no score and no goal. Climb the walls, get up to mischief, nap in a pat
 - Proper cat mischief. Nudge a vase off the shelf, send the greengrocer's apples rolling, poke holes in a paper screen, claw a cardboard box to pieces, drag the washing off the line.
 - Paw prints that stay. Walk across the wet concrete and your tracks are still there next time you open the game.
 - Four neighborhood cats that roam the walls and rooftops. Tap one with your paw to start a game of tag.
-- 11 coats and 15 languages.
+- See the town through the cat’s eyes, from behind the cat, or from a camera on its collar.
+- 8 coats and 15 languages.
 
 ## Controls
 
@@ -35,7 +36,7 @@ You need a mouse, a keyboard and a browser with WebGPU: Chrome, Edge, or Safari 
 | Space | Swat, or pick up small things in your mouth. Hold to nudge, dig or scratch |
 | C | Crouch. Stay still in the sun and you'll doze off |
 | E | Meow |
-| V | Collar camera |
+| V | Switch the view: cat’s eyes, from behind, collar camera |
 | Tab / Esc | Map / menu |
 
 Walk into a tree trunk to climb it. On a gamepad, use the sticks to move and look, R2 to run, A to leap and X to swat.

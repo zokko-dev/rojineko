@@ -34,6 +34,7 @@ import { Litter } from './litter'
 import { Marks } from './marks'
 import type { Mend } from './mend'
 import { Neighbors } from './neighbors'
+import type { Kit } from '../stray/kit'
 import { Strays } from './strays'
 import { Nap } from './nap'
 import { Noises, type Line } from './noises'
@@ -159,15 +160,12 @@ export class Play {
   readonly stir: Stir
   private readonly hanging: Hanging
 
-  static async load(assets: Assets, town: Town, col: Collider, plumage: Plumage): Promise<Play> {
+  static async load(assets: Assets, town: Town, col: Collider, plumage: Plumage, kit: Promise<Kit | null>): Promise<Play> {
     const neighbors = new Neighbors(col)
     const [things, soil, strays] = await Promise.all([
       Things.load(assets, town, col, places.things as unknown as ThingDef[]),
       assets.color('soil'),
-      Strays.load(neighbors.cats, town.scene, town.shading, assets).catch((e: unknown) => {
-        console.warn('町の猫を読み込めませんでした', e)
-        return null
-      }),
+      kit.then((k) => k && Strays.load(neighbors.cats, town.scene, k)),
     ] as const)
     const produce = new Produce(town.info.props, things.world, col, town.hide, town.info.loose.daikon),
       stall = await Stall.load(town, things.look, produce, things.world)
@@ -281,6 +279,10 @@ export class Play {
     )
   }
 
+  /** 日なたでじっとしている秒数。 */
+  get drowsy(): number {
+    return this.nap.still
+  }
   /** まぶた。0 開〜1 閉。View.lid に使う。 */
   get lid(): number {
     return this.nap.lid
@@ -385,8 +387,8 @@ export class Play {
     return this.traces.give(at)
   }
 
-  /** dt は遊びの時間（止まっている間は 0）。 */
-  update(dt: number, cat: Cat, camera: THREE.Camera): void {
+  /** dt は遊びの時間（止まっている間は 0）。face は猫の目の位置と向き（口にくわえた物を置く）。 */
+  update(dt: number, cat: Cat, camera: THREE.Camera, face: { at: THREE.Vector3; turn: THREE.Quaternion }): void {
     const T = this.threat,
       look = dt > 0 ? Math.hypot(cat.yaw - this.yaw, cat.pitch - this.pitch) / dt : 0
     this.yaw = cat.yaw
@@ -453,7 +455,7 @@ export class Play {
         this.sky.startle(e.at, e.type === 'flap' ? 2 : 4, this.threat)
       }
       camera.updateMatrixWorld()
-      this.snatch.update(dt, camera.getWorldPosition(this.probe).clone(), camera.quaternion, lost)
+      this.snatch.update(dt, face.at, face.turn, lost)
       this.goban.update(dt, tread, lost)
       this.pails.update(dt, lost)
       this.cartons.update(dt, tread, lost)
