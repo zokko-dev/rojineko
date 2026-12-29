@@ -7,7 +7,7 @@ import { GROUND } from '../core/ground'
 import { step } from '../core/math'
 import { Rng } from '../core/rng'
 import type { Assets } from '../render/assets'
-import type { Touch } from '../render/paws'
+import type { Feelers, Touch } from '../render/paws'
 import type { Town } from '../render/world'
 import type { Pusher } from './body'
 import { Books } from './books'
@@ -17,21 +17,26 @@ import { DROPS, tipBucket } from './buckets'
 import { Cartons } from './cartons'
 import { Chimes } from './chimes'
 import { Chorus, type VoiceDef } from './chorus'
+import { Cover, type ThicketDef } from './cover'
 import { Crates } from './crates'
 import { Crops, type Tread } from './crops'
 import { AHEAD } from './dig'
+import { Drip } from './drip'
 import { Dust } from './dust'
 import { Flit } from './flit'
 import { Sky, type FlockDef, type Threat } from './flock'
+import { Foxtails } from './foxtail'
 import { Fishes } from './fish'
 import { Gadgets, REPLIES, type Struck } from './gadgets'
 import { Goban } from './goban'
 import { Greens, veinTexture } from './greens'
 import { Hush, loudness, type DoorDef } from './hush'
+import { Ladybirds, stalksBy } from './ladybird'
 import { Laundry } from './laundry'
 import { Leeks } from './leeks'
 import { Litter } from './litter'
 import { Marks } from './marks'
+import { Motes } from './motes'
 import type { Mend } from './mend'
 import { Neighbors } from './neighbors'
 import type { Kit } from '../stray/kit'
@@ -101,6 +106,8 @@ const FLUFF: ScrapLook[] = [{ color: [0.82, 0.82, 0.78], vein: 0, float: 0.22, l
     { color: [0.3, 0.27, 0.06], vein: 0.7, life: 9 },
     { color: [0.28, 0.14, 0.04], vein: 0.7, life: 9 },
   ]
+/** エノコログサの穂からこぼれる実。 */
+const SEEDS: ScrapLook[] = [{ color: [0.46, 0.38, 0.16], vein: 0, float: 0.9, life: 3 }]
 /** 手水鉢から跳ねる水、障子紙の切れ端と、段ボールの表紙・中芯。 */
 const SPRAY: ScrapLook[] = [{ ...DROPS[0], life: 1.1 }],
   TISSUE: ScrapLook[] = [{ color: [0.74, 0.71, 0.62], vein: 0, float: 0.9, life: 8 }],
@@ -159,6 +166,17 @@ export class Play {
   private readonly dust: Dust
   readonly stir: Stir
   private readonly hanging: Hanging
+  /** 猫が隠れられる草むら。 */
+  readonly thicket = new Cover(places.thickets as unknown as ThicketDef[])
+  private readonly foxtails: Foxtails
+  readonly ladybirds: Ladybirds
+  private readonly motes: Motes
+  /** 草をかき分けて進んだ距離（m）。 */
+  private waded = 0
+  /** 濡れた前足を振るしぐさ。Paws.flick に渡す。 */
+  readonly drip = new Drip()
+  /** ひげに触れている物。Paws.feelers に渡す。 */
+  readonly feelers: Feelers = { left: 0, right: 0, grass: 0 }
 
   static async load(assets: Assets, town: Town, col: Collider, plumage: Plumage, kit: Promise<Kit | null>): Promise<Play> {
     const neighbors = new Neighbors(col)
@@ -255,6 +273,16 @@ export class Play {
     this.dust = new Dust(town.shading)
     this.stir = new Stir(town.shading)
     this.hanging = new Hanging(town.info)
+    this.motes = new Motes(town.shading)
+    const seeds = new Rng(31),
+      tufts = this.thicket.plant(col, () => seeds.next())
+    this.foxtails = new Foxtails(town, tufts)
+    this.ladybirds = new Ladybirds(
+      town.shading,
+      this.foxtails,
+      stalksBy(tufts, (x, z) => this.thicket.at(x, z), 9),
+      4,
+    )
     town.scene.add(
       this.greens.group,
       this.litter.group,
@@ -276,6 +304,9 @@ export class Play {
       sparrows.group,
       this.butterflies.group,
       this.dust.mesh,
+      this.foxtails.group,
+      this.motes.mesh,
+      this.ladybirds.group,
     )
   }
 
@@ -412,6 +443,7 @@ export class Play {
       T.speed = Math.hypot(cat.speed, cat.vel.y)
       T.crouch = cat.crouch
       T.asleep = this.nap.asleep
+      T.hidden = this.thicket.hides(cat.pos, cat.crouch)
       if (this.strays) this.neighbors.update(dt, cat.pos, cat.sprintSpeed)
       for (const p of [...this.punches])
         if ((p.t -= dt) <= 0) {
@@ -442,6 +474,8 @@ export class Play {
           size: [0.004, 0.008],
           looks: PEBBLES,
         })
+      this.wade(cat, dt)
+      this.feel(cat, face)
       if (this.nudge.body) this.produce.scoop(dt, this.nudge.body, this.nudge.dir)
       this.produce.update(tread, lost)
       this.market()
@@ -473,6 +507,7 @@ export class Play {
       this.scraps.update(dt, cat.pos, cat.speed)
       this.dust.update(dt)
       this.stir.update(dt)
+      this.motes.update(dt, cat.vel, this.airy(cat.pos))
       for (const s of [...this.soon])
         if ((s.t -= dt) <= 0) {
           this.soon.splice(this.soon.indexOf(s), 1)
@@ -481,9 +516,12 @@ export class Play {
       if (this.strays) for (const runner of this.neighbors.cats) if (runner.speed > 1) this.sky.startle(runner.pos, 1.5, T)
       this.sky.update(dt, T)
       for (const f of this.flits) f.update(dt, T)
+      this.flick(dt, cat)
       this.sounds(dt, cat, camera)
     }
     this.greens.update(this.frustum, camera.position)
+    this.foxtails.update(cat, camera.position, this.frustum)
+    this.ladybirds.update(dt, cat.pos, cat.speed, camera.position)
     this.rows.update(this.frustum, camera.position)
     this.washing.update(camera.position, this.frustum)
     this.fish.update(camera.position, this.frustum)
@@ -620,6 +658,71 @@ export class Play {
     return this.frustum.intersectsSphere(this.ball) && this.town.sees(p)
   }
 
+  /** 綿毛の飛ぶ草地に、どれだけ近いか（0〜1）。蝶のいる所と同じ、花の多い所。 */
+  private airy(p: THREE.Vector3): number {
+    return places.butterflies.reduce((k, { at, r }) => Math.max(k, step(r + 5, r, Math.hypot(p.x - at[0], p.z - at[2]))), 0)
+  }
+
+  /** 草むらを進む間、音を立て、通った後の草を揺らす。 */
+  private wade(cat: Cat, dt: number): void {
+    const thick = cat.grounded && Math.abs(cat.pos.y) < 0.1 ? this.thicket.at(cat.pos.x, cat.pos.z) : 0
+    this.feelers.grass = thick * min(1, cat.speed / 1.5)
+    if (thick < 0.25) return
+    this.waded += cat.speed * dt
+    if (this.waded < 0.2 + 0.04 * cat.speed) return
+    this.waded = 0
+    this.noises.brush(this.probe.copy(cat.pos).setY(cat.pos.y + 0.2), thick * min(1, cat.speed / 6))
+    if (cat.speed > 2) this.stir.add(cat.pos.clone().setY(cat.pos.y), cat.vel, 0.3, min(0.9, cat.speed * 0.14))
+  }
+
+  /** 塀や物がひげに触れるほど近いか。目の少し前から、左右の斜め前を調べる。 */
+  private feel(cat: Cat, face: { at: THREE.Vector3 }): void {
+    const s = Math.sin(cat.yaw),
+      c = Math.cos(cat.yaw)
+    for (const [key, side] of [
+      ['left', -1],
+      ['right', 1],
+    ] as const) {
+      const dir = new THREE.Vector3(side * c - 0.55 * s, 0, -side * s - 0.55 * c).normalize(),
+        h = this.col.raycast(this.probe.copy(face.at).setY(face.at.y - 0.03), dir, 0.17)
+      this.feelers[key] = h ? step(0.17, 0.09, h.distance) : 0
+    }
+  }
+
+  /** 乾いた所で立ち止まると、濡れた前足を振る。 */
+  private flick(dt: number, cat: Cat): void {
+    const { drip, traces } = this,
+      calm =
+        cat.mode === 'ground' &&
+        cat.speed < 0.08 &&
+        cat.crouch < 0.3 &&
+        cat.groundTag !== 'grass' &&
+        !this.touch &&
+        !this.marks.waterAt(cat.pos),
+      leg = drip.leg,
+      did = drip.update(dt, traces.wet, calm)
+    if (!did) return
+    if (did === 'done') {
+      traces.shake()
+      return
+    }
+    const side = (leg || 0) === 1 || drip.leg === 1 ? 1 : -1,
+      s = Math.sin(cat.yaw),
+      c = Math.cos(cat.yaw),
+      toe = new THREE.Vector3(cat.pos.x - s * 0.205 + c * 0.036 * side, cat.pos.y + 0.165, cat.pos.z - c * 0.205 - s * 0.036 * side)
+    if (did === 'drop') this.scraps.burst(null, toe, this.below, { spread: 0.004, speed: 0.02, n: 1, size: [0.0024, 0.0032], looks: SPRAY })
+    else {
+      this.scraps.burst(null, toe, new THREE.Vector3(c * drip.swing - s * 0.5, 0.3, -s * drip.swing - c * 0.5), {
+        spread: 0.012,
+        speed: 0.75,
+        n: 2 + Math.round(3 * traces.wet),
+        size: [0.0012, 0.0028],
+        looks: SPRAY,
+      })
+      this.noises.gadget('splash', toe, 0.03, 2.4)
+    }
+  }
+
   /** 猫の足もと。宙にいた間の落ちる速さを覚えておき、着地したコマにだけ渡す。 */
   private step(cat: Cat): Tread {
     const t = this.tread
@@ -719,6 +822,7 @@ export class Play {
       b.push(v.multiplyScalar(j), touch.lerp(b.pos, 0.35))
     }
     this.sky.startle(p.copy(at).addScaledVector(dir, REACH), 1.1, this.threat)
+    this.ladybirds.startle(p, 0.3)
     if (!hit) this.pat(at, dir)
   }
 
@@ -740,7 +844,7 @@ export class Play {
       this.reply(s, dir)
       return
     }
-    const c = this.hanging.find(at, dir, REACH) ?? contact(this.col, at, dir, REACH + PAW)
+    const c = this.hanging.find(at, dir, REACH) ?? this.thicket.find(at, dir, REACH) ?? contact(this.col, at, dir, REACH + PAW)
     if (!c) return
     const box = c.face !== undefined && this.cartons.atFace(c.face)
     if (box) {
@@ -761,6 +865,8 @@ export class Play {
     // 木の柱や板壁には、爪のあとが残る
     if ((c.tag === 'wood' || c.tag === 'bark') && Math.abs(c.normal.y) < 0.5)
       this.scars.claw(c.point, c.normal, c.tag === 'bark' ? [0.35, 0.25, 0.15] : [0.42, 0.3, 0.17])
+    if (c.seeds)
+      this.scraps.burst(null, c.point.setY(c.point.y + 0.08), dir, { spread: 0.08, speed: 0.5, n: 7, size: [0.0015, 0.003], looks: SEEDS })
     if (c.fluff) this.scraps.burst(null, c.point, dir, { spread: 0.06, speed: 0.6, n: 9, size: [0.002, 0.004], looks: FLUFF })
     if (c.tag === 'bark')
       this.scraps.burst(null, this.probe.copy(c.point).setY(c.point.y + 1.5), c.normal, {

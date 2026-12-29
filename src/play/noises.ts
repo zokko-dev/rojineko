@@ -715,6 +715,11 @@ export class Noises {
     this.play('crunch', p.clone(), 0.25 + 0.75 * power, 1.5, 1.12 - 0.2 * power)
   }
 
+  /** 草をかき分ける。power は進む勢い（0〜1）。 */
+  brush(p: Vector3, power: number): void {
+    this.play('rustle', p.clone(), 0.05 + 0.2 * power, 1.2, 1.1 - 0.22 * power + 0.16 * Math.random())
+  }
+
   /** 砂利を踏む。power は 0〜1。 */
   grit(p: Vector3, power: number): void {
     this.play('grit', p.clone(), 0.05 + 0.2 * power, 1.3, 1.08 - 0.16 * power)

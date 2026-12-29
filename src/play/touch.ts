@@ -71,6 +71,8 @@ export interface Contact {
   power?: number
   /** タンポポ。綿毛が飛ぶ。 */
   fluff?: boolean
+  /** エノコログサ。穂から実がこぼれる。 */
+  seeds?: boolean
 }
 
 /** 前足の太さ（m）。 */

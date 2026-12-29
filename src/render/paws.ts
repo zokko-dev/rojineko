@@ -58,6 +58,19 @@ export interface Touch {
   pitch?: number
 }
 
+/** 濡れた前足を振るしぐさ。leg は上げる足（0 左、1 右、なければ -1）、up は上げている度合い（0〜1）、swing は足先の向き（-1〜1）。 */
+export interface Flick {
+  leg: number
+  up: number
+  swing: number
+}
+/** ひげに触れている物。left と right は横から押される強さ、grass は草に擦れる強さ（0〜1）。 */
+export interface Feelers {
+  left: number
+  right: number
+  grass: number
+}
+
 /** 前足 1 本の状態。位置はすべて世界座標。 */
 class Leg {
   readonly wrist = new THREE.Vector3()
@@ -100,6 +113,8 @@ export class Paws {
   private armed = false
   /** 長押しで伸ばした前足の、足の裏の位置と向き。伸ばしていなければ null。 */
   touch: Touch | null = null
+  flick: Flick | null = null
+  feelers: Feelers = { left: 0, right: 0, grass: 0 }
   /** はたく・添える・爪をとぐときの、手首の位置と、その度合い（0〜1）。左、右の順。後ろから見た体（stray/self.ts）が使う。 */
   readonly hands = [0, 1].map(() => ({ at: new THREE.Vector3(), k: 0 }))
   private readonly palm = new THREE.Vector3()
@@ -126,6 +141,10 @@ export class Paws {
   private readonly whiskerColor = uniform(new THREE.Color())
   /** 足の裏に付いた汚れの、色と濃さ（0〜1）。 */
   private readonly grime = uniform(new THREE.Vector4())
+  /** 足先の濡れ具合（0〜1）。 */
+  private readonly damp = uniform(0)
+  /** ひげが押されて曲がる量。x が左、y が右、z は草に擦れる震え。 */
+  private readonly bent = uniform(new THREE.Vector3())
 
   /** pelts は左足・右足・胸の形と毛、coat は最初の毛色。 */
   constructor(
@@ -165,6 +184,11 @@ export class Paws {
   /** 足の裏の汚れ（ペンキや泥）を、足先の毛と肉球に付ける。 */
   dirty({ color, amount }: { color: [number, number, number]; amount: number }): void {
     this.grime.value.set(...color, amount)
+  }
+
+  /** 足先の毛を、wet（0〜1）だけ濡らす。 */
+  soak(wet: number): void {
+    this.damp.value = wet
   }
 
   /** 皮膚と毛を、同じ骨に付ける。 */
@@ -327,7 +351,12 @@ export class Paws {
       // 汚れは足の裏から上へ付き、薄れるときは上から消える。境目は、毛ごとにばらつく
       stain = misc.x.mul(0.016).add(this.grime.w.mul(0.03)).add(0.004),
       soiled = varying(smoothstep(stain, stain.sub(0.012), misc.z).mul(clamp(this.grime.w.mul(1.7), 0, 1))),
-      alb = mix(mix(c.mul(vec3(0.62, 0.6, 0.6)), c.mul(1.12), smoothstep(0.1, 0.8, k)), this.grime.xyz.mul(0.9), soiled)
+      // 濡れた毛は、根もとほど暗く沈む
+      line = this.damp.mul(0.045).add(misc.x.mul(0.018)),
+      soaked = varying(smoothstep(line, line.sub(0.016), misc.z).mul(clamp(this.damp.mul(2.2), 0, 1))),
+      alb = mix(mix(c.mul(vec3(0.62, 0.6, 0.6)), c.mul(1.12), smoothstep(0.1, 0.8, k)), this.grime.xyz.mul(0.9), soiled).mul(
+        mix(float(1), mix(float(0.36), float(0.68), k), soaked),
+      )
     m.colorNode = this.S.shadeHair(alb, varying(T), normalize(varying(skin(pose, vec4(A('hn', 'vec4').xyz, 0)))), k, varying(misc.x))
     return m
   }
@@ -363,8 +392,18 @@ export class Paws {
     g.setIndex(idx)
     const m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false }),
       a = attribute('k', 'float'),
-      t = varying(a)
-    m.positionNode = this.S.offset(this.sway.mul(a.mul(a)))
+      t = varying(a),
+      right = positionGeometry.x.greaterThan(0),
+      // 物に触れた側は、内と後ろへしなる。草の中では、1 本ずつばらばらに弾かれる
+      press = select(right, this.bent.y, this.bent.x),
+      flit = (TSL as N).sin(this.S.time.mul(31).add(positionGeometry.y.mul(900)).add(positionGeometry.x.mul(40)))
+    m.positionNode = this.S.offset(
+      this.sway
+        .add(
+          vec3(select(right, -1, 1).mul(press).mul(0.014), flit.mul(this.bent.z).mul(0.006), press.mul(0.02).add(this.bent.z.mul(0.012))),
+        )
+        .mul(a.mul(a)),
+    )
     const p = (TSL as N).positionWorld
     m.colorNode = (TSL as N).vec4(
       this.S.probe(p, vec3(0, 1, 0))
@@ -794,6 +833,28 @@ export class Paws {
         clinging = true
         loose = 0.3
       }
+      const { flick } = this
+      if (flick && flick.leg === i && flick.up > 0) {
+        // 濡れた足を胸の前へ上げ、手首から先を垂らして振る
+        const k = flick.up
+        if (leg.down) release()
+        leg.shuffle = 0 // 下ろすまで、足もとへ踏み直さない
+        want.lerp(
+          pos
+            .clone()
+            .addScaledVector(r, s * 0.036 + flick.swing * 0.012)
+            .addScaledVector(up0, 0.176 + Math.abs(flick.swing) * 0.006)
+            .addScaledVector(f0, 0.186),
+          k,
+        )
+        pitch = lerp(pitch, 0.42 + 0.46 * flick.swing, k)
+        curl = lerp(curl, -0.6 - 0.45 * flick.swing, k)
+        load = 0
+        hand.k = Math.max(hand.k, k)
+        onFloor = false
+        clinging = true
+        loose = 0.12
+      }
       // 手首の位置はなめらかに追い、向きはばねで遅れて垂れる
       if (!onFoot && mode !== 'haul' && !clinging) leg.wrist.add(moved) // 宙では、体と一緒に動いたうえで遅れる
       if (first) {
@@ -923,6 +984,9 @@ export class Paws {
       ),
       1 - Math.exp(-dt * 9),
     )
+    const { left, right, grass } = this.feelers,
+      { value: bent } = this.bent
+    bent.set(approach(bent.x, left, 16, dt), approach(bent.y, right, 16, dt), approach(bent.z, grass, 9, dt))
     this.ready = true
   }
 

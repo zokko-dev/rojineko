@@ -61,6 +61,14 @@ export class Traces {
     const { paint, mud } = this.feet
     return paint > 0.04 ? { color: this.ink.color, amount: paint } : { color: MUD, amount: mud * 0.5 }
   }
+  /** 前足の濡れ具合（0〜1）。Paws.damp に使う。 */
+  get wet(): number {
+    return this.feet.wet
+  }
+  /** 前足を振って、しずくを飛ばした。 */
+  shake(): void {
+    this.feet.shake()
+  }
 
   /** 落ちた洗濯物の上を踏んだら、そこに跡を付ける。布の上でなければ false。 */
   cloth(at: THREE.Vector3, yaw: number, washing: Washing): boolean {
@@ -75,7 +83,7 @@ export class Traces {
         .addScaledVector(right, (Math.random() - 0.5) * 0.03),
       left = this.feet.step('hard')
     p.heap!.tread(at)
-    if (left) {
+    if (left && left.grime !== 'wet') {
       washing.stamp(p, at, ahead, right, left.grime, left.amount)
       washing.stamp(p, hind, ahead, right, left.grime, left.amount * 0.8)
     }
@@ -85,7 +93,7 @@ export class Traces {
   /** 干してある布をはたいた。よごれた前足なら、肉球の跡が付く。 */
   slap(at: THREE.Vector3, dir: THREE.Vector3, reach: number, washing: Washing): void {
     const left = this.feet.step('hard')
-    if (left) washing.slap(at, dir, reach, left.grime, left.amount)
+    if (left && left.grime !== 'wet') washing.slap(at, dir, reach, left.grime, left.amount)
   }
 
   /** 前足が上がった。ground は置かれていた所の面、deep は踏む強さ、earth は足あとの残る土か。 */
@@ -99,10 +107,10 @@ export class Traces {
       noises.squelch(at, deep)
       return
     }
-    const under: Under = ink ? 'paint' : earth ? 'earth' : tag === 'grass' ? 'lawn' : 'hard',
+    const under: Under = ink ? 'paint' : marks.waterAt(at) ? 'water' : earth ? 'earth' : tag === 'grass' ? 'lawn' : 'hard',
       left = this.feet.step(under)
     if (!left) return
-    const color = left.grime === 'paint' ? this.ink.color : MUD
+    const color = left.grime === 'paint' ? this.ink.color : left.grime === 'mud' ? MUD : 'water'
     this.stains.press({ at, normal, yaw, color, amount: left.amount })
     // 後ろ足は、前足の跡のすぐそばに、少しずれて重なる
     const back = 0.052 + 0.03 * Math.random(),
@@ -140,6 +148,7 @@ export class Traces {
 
   /** cat は猫の位置、eye はカメラの位置、seen はその場所が画面に写っているか。 */
   update(dt: number, cat: THREE.Vector3, eye: THREE.Vector3, seen: (p: THREE.Vector3) => boolean): void {
+    this.feet.dry(dt)
     this.cement.update(dt, eye)
     this.rake.update(dt, cat, eye, seen)
   }

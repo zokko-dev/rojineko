@@ -100,9 +100,12 @@ async function boot(ui: Ui): Promise<void> {
       } else if (act === 'leave') play.letGo()
       paws.touch = play.touch
       paws.dirty(play.traces.grime)
+      paws.soak(play.traces.wet)
     }
   paws.onLift = (at, yaw, deep) => play.print(at, yaw, deep, cat)
   paws.give = (at) => play.give(at)
+  paws.flick = play.drip
+  paws.feelers = play.feelers
   controls.onMeow = () => sound.meow()
   controls.onToggle = (id) => ui.toggle(id)
   controls.onView = () => ui.turnView()

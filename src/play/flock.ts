@@ -17,6 +17,8 @@ export interface Threat {
   speed: number
   crouch: number
   asleep: boolean
+  /** 草むらに隠れている度合い（0〜1）。省くと、丸見え。 */
+  hidden?: number
 }
 export type BirdEvent = { type: 'flutter' | 'chirp' | 'alarm'; pos: Vector3; power: number }
 
@@ -63,9 +65,10 @@ interface Path {
 export function fleeRadius(cat: Threat): number {
   if (cat.asleep) return 0.16
   const quiet = cat.crouch > 0.4 && cat.speed < 1.3
-  return quiet ? 0.26 + cat.speed * 0.1 : 0.8 + cat.speed * 0.62
+  return (quiet ? 0.26 + cat.speed * 0.1 : 0.8 + cat.speed * 0.62) * (1 - 0.45 * (cat.hidden ?? 0))
 }
-export const alertRadius = (cat: Threat): number => fleeRadius(cat) * 1.7 + 0.75
+/** 気づいて身構える距離（m）。草むらに伏せていれば、姿が見えないので、ずっと近くまで気づかれない。 */
+export const alertRadius = (cat: Threat): number => fleeRadius(cat) * 1.7 + 0.75 * (1 - 0.7 * (cat.hidden ?? 0))
 
 export class Bird {
   readonly pos = new Vector3()

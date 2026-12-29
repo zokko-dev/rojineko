@@ -19,6 +19,7 @@ const {
   smoothstep,
   sin,
   cos,
+  step,
   texture,
   uniform,
   varying,
@@ -28,6 +29,9 @@ const {
 
 /** 朝露で湿った庭土の色。 */
 export const MUD: [number, number, number] = [0.042, 0.028, 0.018]
+/** 濡れた跡が、乾き始めるまでと、消えるまでの秒数。 */
+const DAMP = 5,
+  DRIED = 26
 /** 付けておける跡の数と、1 つあたりの数値の数。 */
 const ROOM = 240,
   SLOT = 12
@@ -63,14 +67,14 @@ export interface Stamp {
   normal: THREE.Vector3
   /** つま先の向き。yaw と同じ決まり（0 が -z）。 */
   yaw: number
-  /** 線形の色。 */
-  color: [number, number, number]
+  /** 線形の色。water は、下の面を濡れ色に沈めるだけの、乾くと消える水の跡。 */
+  color: [number, number, number] | 'water'
   /** 濃さ（0〜1）。薄いほど、まだらにかすれる。 */
   amount: number
 }
 
 /**
- * どの面にも付けられる、色の付いた肉球の跡（ペンキや泥）。小さな四角を 1 回の命令でまとめて描く。
+ * どの面にも付けられる、肉球の跡（ペンキ・泥・水）。小さな四角を 1 回の命令でまとめて描く。
  * 1 つもないときは描かない。いっぱいになったら、古い物から消える。
  */
 export class Stains {
@@ -80,7 +84,7 @@ export class Stains {
   private readonly count = uniform(0)
   private n = 0
 
-  constructor(S: Shading) {
+  constructor(private readonly S: Shading) {
     const { geo } = this
     geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3))
     geo.setIndex([0, 1, 2, 0, 2, 3])
@@ -117,7 +121,16 @@ export class Stains {
     m.colorNode = Fn(() => {
       const t = texture(map, uv).toVar(),
         g = normalize(N1).toVar(),
-        amount = tone.w.toVar(),
+        // 水の跡は、色の代わりに -1 と、付けた時刻を持つ。縁から少しずつ乾いて、まだらに消える
+        water = step(tone.x, -0.5).toVar(),
+        amount = mix(
+          tone.w,
+          tone.w
+            .mul(0.5)
+            .add(0.5)
+            .mul(smoothstep(DRIED, DAMP, S.time.sub(tone.y))),
+          water,
+        ).toVar(),
         // 石や木の細かいでこぼこの、高い所にだけ色が乗る
         rag = S.noise(W.xz.add(W.yy).mul(9))
           .x.mul(0.55)
@@ -133,9 +146,9 @@ export class Stains {
           ),
         )
       return vec4(
-        tone.xyz.mul(lit).mul(mix(float(0.86), float(1.08), t.y)),
+        mix(tone.xyz.mul(lit).mul(mix(float(0.86), float(1.08), t.y)), vec3(0), water),
         cover
-          .mul(mix(float(0.55), float(0.96), amount))
+          .mul(mix(mix(float(0.55), float(0.96), amount), amount.mul(0.62), water))
           .mul(smoothstep(1, 0.75, age))
           .mul(smoothstep(16, 10, length(cameraPosition.sub(W)))),
       )
@@ -149,7 +162,21 @@ export class Stains {
   /** 跡を付ける。床・壁・落ちた布など、面の位置と向きが分かれば、どこにでも付く。 */
   press({ at, normal, yaw, color, amount }: Stamp): void {
     const i = this.n++ % ROOM
-    ;(this.data.array as Float32Array).set([at.x, at.y, at.z, yaw, normal.x, normal.y, normal.z, amount, ...color, this.n], i * SLOT)
+    ;(this.data.array as Float32Array).set(
+      [
+        at.x,
+        at.y,
+        at.z,
+        yaw,
+        normal.x,
+        normal.y,
+        normal.z,
+        amount,
+        ...(color === 'water' ? [-1, this.S.time.value as number, 0] : color),
+        this.n,
+      ],
+      i * SLOT,
+    )
     this.data.needsUpdate = true
     this.count.value = this.n
     this.geo.instanceCount = Math.min(this.n, ROOM)
