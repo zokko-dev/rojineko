@@ -9,8 +9,9 @@ export interface ThicketDef {
   r: [number, number]
   turn: number
 }
-/** 草 1 株。turn は向き、size は背丈の倍率。 */
+/** 草 1 株。turn は向き、size は背丈の倍率、of は何番目の茂みか。 */
 export interface Tuft {
+  of: number
   at: Vector3
   turn: number
   size: number
@@ -42,10 +43,16 @@ export class Cover {
     return most
   }
 
+  /** p のある高さの地面に生えた草の濃さ（0〜1）。塀の上や、土管の上では 0。 */
+  around(p: Vector3): number {
+    return this.defs.some(({ at, r }) => Math.abs(p.y - at[1]) < 0.12 && Math.hypot(p.x - at[0], p.z - at[2]) < Math.max(...r) * 1.3)
+      ? this.at(p.x, p.z)
+      : 0
+  }
+
   /** 猫の体が、どれだけ草に隠れているか（0〜1）。伏せると背中まで隠れ、立つと半分ほど。塀や土管の上では隠れない。 */
   hides(p: Vector3, crouch: number): number {
-    const low = this.defs.some(({ at }) => Math.abs(p.y - at[1]) < 0.12)
-    return low ? this.at(p.x, p.z) * lerp(0.45, 1, step(0.2, 0.6, crouch)) : 0
+    return this.around(p) * lerp(0.45, 1, step(0.2, 0.6, crouch))
   }
 
   /** at から dir へ伸ばした前足が、茎や穂に触れる所。 */
@@ -53,9 +60,10 @@ export class Cover {
     const p = new Vector3()
     for (let i = 3; i <= 8; i++) {
       p.copy(at).addScaledVector(dir, (reach * i) / 8)
-      const ground = this.defs.find((d) => p.y > d.at[1] + 0.05 && p.y < d.at[1] + TALL)
-      if (ground && this.at(p.x, p.z) > 0.4)
-        return { tag: 'plant', point: p.clone(), normal: new Vector3(0, 1, 0), sways: 0.24, seeds: true }
+      const up = this.defs.some(
+        ({ at: a, r }) => p.y > a[1] + 0.05 && p.y < a[1] + TALL && Math.hypot(p.x - a[0], p.z - a[2]) < Math.max(...r) * 1.3,
+      )
+      if (up && this.at(p.x, p.z) > 0.4) return { tag: 'plant', point: p.clone(), normal: new Vector3(0, 1, 0), sways: 0.24, seeds: true }
     }
     return null
   }
@@ -64,7 +72,7 @@ export class Cover {
   plant(col: Collider, rnd: () => number): Tuft[] {
     const out: Tuft[] = [],
       from = new Vector3()
-    for (const { at, r } of this.defs) {
+    for (const [of, { at, r }] of this.defs.entries()) {
       const wide = Math.max(...r) * 1.2,
         n = Math.ceil(wide / GAP)
       for (let i = -n; i <= n; i++)
@@ -77,7 +85,7 @@ export class Cover {
           const h = col.raycast(from.set(x, at[1] + 1, z), DOWN, 1.2)
           if (!h || h.tag !== 'grass' || Math.abs(h.point.y - at[1]) > 0.04) continue
           // 縁ほど背が低い
-          out.push({ at: h.point.clone(), turn, size: lerp(0.5, 0.86, thick) + 0.32 * tall, seed })
+          out.push({ of, at: h.point.clone(), turn, size: lerp(0.5, 0.86, thick) + 0.32 * tall, seed })
         }
     }
     return out

@@ -8,7 +8,7 @@ import { Feet } from '../src/play/feet'
 import { Sky, alertRadius, fleeRadius, type FlockDef, type Threat } from '../src/play/flock'
 import { Ladybird, alongStalk, stalksBy } from '../src/play/ladybird'
 import places from '../src/play/places.json'
-import { town, world } from './town'
+import { town } from './town'
 
 const DT = 1 / 60
 const cover = new Cover(places.thickets as unknown as ThicketDef[])
@@ -28,12 +28,20 @@ describe('草むら', () => {
   })
 
   it('草の地面にだけ生え、塀や土管や石には掛からない', () => {
-    const lot = world.scatter.find((s: { kind: string }) => s.kind === 'grass')!
-    for (const { at } of tufts) {
-      expect(at.x > lot.x0 && at.x < lot.x1 && at.z > lot.z0 && at.z < lot.z1).toBe(true)
-      const h = town.raycast(new Vector3(at.x, 1, at.z), new Vector3(0, -1, 0), 1.2)
+    for (const { at, of } of tufts) {
+      expect(Math.abs(at.y - places.thickets[of].at[1])).toBeLessThan(0.05)
+      const h = town.raycast(new Vector3(at.x, at.y + 1, at.z), new Vector3(0, -1, 0), 1.2)
       expect(h?.tag).toBe('grass')
     }
+  })
+
+  it('神社の鳥居の並びは、両わきに草があり、通り道には生えない', () => {
+    // 鳥居は x = -9.3 に 9 基、柱の間は 90 cm ほど（pipeline/shrine.py）
+    for (let z = -32.2; z > -37.6; z -= 0.1) for (const x of [-9.65, -9.3, -8.95]) expect(cover.at(x, z), `${x} ${z}`).toBe(0)
+    for (let z = -33.5; z > -36.4; z -= 0.1) for (const x of [-10.6, -8]) expect(cover.at(x, z), `${x} ${z}`).toBeGreaterThan(0.6)
+    // 高い境内の草には、境内に立っているときだけ隠れる
+    expect(cover.around(new Vector3(-10.8, 1.36, -34.7))).toBe(1)
+    expect(cover.around(new Vector3(-10.8, 0.02, -34.7))).toBe(0)
   })
 
   it('雀の降りる所は、開けたまま残す', () => {
@@ -158,7 +166,14 @@ describe('濡れた前足', () => {
 
 describe('てんとう虫', () => {
   const tufts = plant(),
-    stalks = stalksBy(tufts, (x, z) => cover.at(x, z), 9)
+    by = places.thickets.map((_, i) =>
+      stalksBy(
+        tufts.filter((t) => t.of === i),
+        (x, z) => cover.at(x, z),
+        5,
+      ),
+    ),
+    stalks = by[0]
   const far = new Vector3(0, 0, 40)
   const bug = () => {
     const r = new Rng(3)
@@ -166,8 +181,10 @@ describe('てんとう虫', () => {
   }
 
   it('登る葉は、茂みの縁に、離れて立つ', () => {
-    expect(stalks.length).toBe(9)
-    stalks.forEach((a, i) => stalks.slice(i + 1).forEach((b) => expect(a.foot.distanceTo(b.foot)).toBeGreaterThan(0.7)))
+    for (const g of by) {
+      expect(g.length).toBeGreaterThanOrEqual(3)
+      g.forEach((a, i) => g.slice(i + 1).forEach((b) => expect(a.foot.distanceTo(b.foot)).toBeGreaterThan(0.7)))
+    }
   })
 
   it('葉を登りきると、別の葉へ飛んで、また登る', () => {

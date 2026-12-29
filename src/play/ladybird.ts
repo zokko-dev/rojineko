@@ -232,17 +232,21 @@ export class Ladybirds {
   private readonly data: THREE.InstancedInterleavedBuffer
   /** 1 コマ前の位置。動きのぼけと、輪郭のならしに使う。 */
   private readonly was: THREE.Vector3[]
+  private readonly stalks: Stalk[]
   private readonly bugs: THREE.Mesh
 
   constructor(
     S: Shading,
     grass: Pick<Foxtails, 'bend'>,
-    private readonly stalks: Stalk[],
-    count: number,
+    /** 茂みごとの葉。虫は、同じ茂みの葉だけを渡り歩く。 */
+    groups: Stalk[][],
+    each: number,
   ) {
-    const rng = new Rng(61)
-    this.list =
-      stalks.length > 1 ? Array.from({ length: count }, (_, i) => new Ladybird(stalks, (i * 2) % stalks.length, () => rng.next())) : []
+    const rng = new Rng(61),
+      stalks = (this.stalks = groups.flat())
+    this.list = groups.flatMap((g) =>
+      g.length > 1 ? Array.from({ length: each }, (_, i) => new Ladybird(g, (i * 2) % g.length, () => rng.next())) : [],
+    )
     const foot = attribute('foot', 'vec4'),
       lean = attribute('lean', 'vec4'),
       curve = (t: N): N => {

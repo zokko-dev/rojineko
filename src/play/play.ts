@@ -280,8 +280,14 @@ export class Play {
     this.ladybirds = new Ladybirds(
       town.shading,
       this.foxtails,
-      stalksBy(tufts, (x, z) => this.thicket.at(x, z), 9),
-      4,
+      places.thickets.map((_, i) =>
+        stalksBy(
+          tufts.filter((t) => t.of === i),
+          (x, z) => this.thicket.at(x, z),
+          5,
+        ),
+      ),
+      2,
     )
     town.scene.add(
       this.greens.group,
@@ -658,14 +664,17 @@ export class Play {
     return this.frustum.intersectsSphere(this.ball) && this.town.sees(p)
   }
 
-  /** 綿毛の飛ぶ草地に、どれだけ近いか（0〜1）。蝶のいる所と同じ、花の多い所。 */
+  /** 綿毛の飛ぶ草地に、どれだけ近いか（0〜1）。蝶のいる花の多い所と、ねこじゃらしの茂み。 */
   private airy(p: THREE.Vector3): number {
-    return places.butterflies.reduce((k, { at, r }) => Math.max(k, step(r + 5, r, Math.hypot(p.x - at[0], p.z - at[2]))), 0)
+    return [...places.butterflies, ...places.thickets.map(({ at, r }) => ({ at, r: Math.max(...r) }))].reduce(
+      (k, { at, r }) => Math.max(k, step(r + 5, r, Math.hypot(p.x - at[0], p.z - at[2]))),
+      0,
+    )
   }
 
   /** 草むらを進む間、音を立て、通った後の草を揺らす。 */
   private wade(cat: Cat, dt: number): void {
-    const thick = cat.grounded && Math.abs(cat.pos.y) < 0.1 ? this.thicket.at(cat.pos.x, cat.pos.z) : 0
+    const thick = cat.grounded ? this.thicket.around(cat.pos) : 0
     this.feelers.grass = thick * min(1, cat.speed / 1.5)
     if (thick < 0.25) return
     this.waded += cat.speed * dt

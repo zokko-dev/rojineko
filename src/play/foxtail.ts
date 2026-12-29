@@ -308,16 +308,17 @@ export class Foxtails {
         rough = new Clump(k, false).done(),
         close = new Batch(fine, airy, mine.length),
         near = new Batch(fine, skin, mine.length),
-        far = new Batch(rough, skin, mine.length),
-        shade = new Batch(rough, bare, mine.length)
+        far = new Batch(rough, skin, mine.length)
       // 目の前の草は町より先に描き、隠れる所の計算を省く（町は、近い順に 0 から並ぶ）
       close.mesh.userData.d = -2
       near.mesh.userData.d = -1
       this.group.add(close.mesh, near.mesh, far.mesh)
-      if (mine.length) {
-        const box = new THREE.Box3().setFromPoints(mine.map((t) => t.at)).expandByScalar(0.6)
-        shade.show(mine)
-        town.shadow.add(shade.mesh, box)
+      // 影は、茂みごとに分けて落とす。まとめると、町のどこの影を描き直すときも、全部の草を描くことになる
+      for (const of of new Set(mine.map((t) => t.of))) {
+        const here = mine.filter((t) => t.of === of),
+          shade = new Batch(rough, bare, here.length)
+        shade.show(here)
+        town.shadow.add(shade.mesh, new THREE.Box3().setFromPoints(here.map((t) => t.at)).expandByScalar(0.6))
       }
       return { list: mine, close, near, far }
     })
